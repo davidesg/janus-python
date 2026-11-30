@@ -21,3 +21,8 @@ else touched):
 * `drtran_IPC_ES_FR_O240.out`: `drtran IPC_ES_ext.pre IPC_FR_ext.pre -0 -estwin 216 -O 240 -f 6`.
 * `drvarma_IPC_ES_FR_O240.out`: `drvarma IPC_ES_ext.pre IPC_FR_ext.pre 0 0 -diagcov -forecast 6 -estwin 216 -O 240`.
 * `drvec_mm_q1_O50.out`: `drvec mink_muskrat 2 1 1 -case 2 -f 4 -estwin 45 -O 50`.
+
+The head of the table in these three `.out` is the one the engines write since
+30-nov-2026 (`QUARTER /MONTH`, `ANNUAL`); the files were cut the day before,
+with `TRIMEST /MONT` and `ANUAL`, and only those two lines were brought up to
+date. janus does not read the head.
