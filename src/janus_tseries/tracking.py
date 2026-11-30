@@ -21,13 +21,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from .evaluation import Evaluation
 from .report import ForecastReport
 
 #: beyond this many standard deviations a datum is marked: fuf draws its lines there
 BAND = 2.0
 
-#: a model is out of calibration when it has more data beyond the band than a
-#: calibrated one would with this probability
+#: a stretch of data has too many beyond the band when a model whose standard
+#: deviation is that of its errors would show as many with this probability
 CALIBRATION = 0.01
 
 
@@ -64,15 +65,96 @@ class Track:
     def calibrated(self, band: float = BAND, level: float = CALIBRATION) -> bool:
         """Are the data beyond the band as few as the model announces?
 
-        One datum beyond two standard deviations is a signal about the
-        ECONOMY. Many are a signal about the MODEL: its standard deviation is
-        no longer that of its errors, and its bands and its P+ say less than
-        they claim. False when a calibrated model (gaussian errors) would
-        show this many or more with probability under `level`.
+        One datum beyond two standard deviations is a signal. Many together
+        are an EPISODE the model does not know (2020-2023 in prices: the
+        pandemic, the war in Ukraine) or a change that has stayed; either
+        way, while they last, the bands and the P+ of the model say less
+        than they claim. It calls for intervention analysis of the episode
+        and a re-estimation with the sample to date, not for discarding the
+        model. False when a model whose standard deviation is that of its
+        errors (gaussian) would show this many or more with probability
+        under `level`.
         """
+        return _few(len(self.abnormal(band)), len(self.data), band, level)
+
+    def by_year(self, band: float = BAND) -> list[tuple[int, int, int]]:
+        """(year, data beyond the band, data) for each year of the track."""
+        out: dict[int, list[int]] = {}
+        for d in self.data:
+            y = int(d.date.split("/")[-1])
+            k = out.setdefault(y, [0, 0])
+            k[0] += d.abnormal(band)
+            k[1] += 1
+        return [(y, k, n) for y, (k, n) in sorted(out.items())]
+
+    def history(self, band: float = BAND, level: float = CALIBRATION) -> str:
+        """Year by year, the data beyond the band against what the model
+        announces: where an episode begins, and whether it has closed."""
         p = math.erfc(band / math.sqrt(2.0))
-        k = len(self.abnormal(band))
-        return k < 2 or _tail(k, len(self.data), p) >= level
+        rows = self.by_year(band)
+        L = [f"TRACKING HISTORY: {self.title or self.series}",
+             f"One-step errors beyond {band:g} SD by year (SD {self.sd:.4f}); "
+             "* more than the model announces.", "",
+             f"{'YEAR':>6}{'BEYOND':>8}{'OF':>5}{'EXPECTED':>10}"]
+        L += [f"{y:>6}{k:>8}{n:>5}{n * p:>10.1f}"
+              + ("  *" if not _few(k, n, band, level) else "") for y, k, n in rows]
+        bad = [y for y, k, n in rows if not _few(k, n, band, level)]
+        L.append("")
+        if not bad:
+            L.append("No year has more than the model announces.")
+        elif rows[-1][0] in bad or (len(rows) > 1 and rows[-2][0] in bad):
+            L.append(f"Too many in {_spans(bad)}, and it has NOT closed: an episode "
+                     "to intervene, or a change that has stayed; the model asks for "
+                     "a re-estimation with the sample to date.")
+        else:
+            L.append(f"Too many in {_spans(bad)}; it has closed since: an episode "
+                     "to intervene before re-estimating over it.")
+        return "\n".join(L)
+
+
+def _few(k: int, n: int, band: float, level: float) -> bool:
+    return k < 2 or _tail(k, n, math.erfc(band / math.sqrt(2.0))) >= level
+
+
+def _spans(years: list[int]) -> str:
+    """[2020, 2022, 2023] -> "2020, 2022-2023"."""
+    out, i = [], 0
+    while i < len(years):
+        j = i
+        while j + 1 < len(years) and years[j + 1] == years[j] + 1:
+            j += 1
+        out.append(str(years[i]) if i == j else f"{years[i]}-{years[j]}")
+        i = j + 1
+    return ", ".join(out)
+
+
+def track_history(ev: Evaluation, series: str, sd: float, start: tuple[int, int],
+                  freq: int = 12, log: bool = True, title: str = "") -> Track:
+    """The one-step errors of a rolling-origin evaluation, over `sd`.
+
+    A FORECAST REPORT shows the errors of its last lines only; the evaluation
+    has every origin since the estimation window, which is what tells an
+    episode from a change that stays. sd: the one-step standard deviation in
+    the scale of ERR (`track(report).sd`). start: (year, period) of
+    observation 1. log: the model is in logarithms, so the error is the log
+    difference in per cent, as fuf writes ERR; otherwise in the units of the
+    series.
+    """
+    if not sd > 0:
+        raise ValueError(f"{series}: the standard deviation must be positive")
+    data = []
+    for r in sorted((r for r in ev.of(series) if r.horizon == 1 and r.actual is not None),
+                    key=lambda r: r.origin):
+        k = start[1] - 1 + r.origin              # observation origin + 1, from 0
+        date = (f"{start[0] + k // freq}" if freq == 1
+                else f"{k % freq + 1}/{start[0] + k // freq}")
+        if log and (r.actual <= 0 or r.forecast <= 0):
+            raise ValueError(f"{series}: logarithms of a value that is not positive")
+        e = 100.0 * math.log(r.actual / r.forecast) if log else r.actual - r.forecast
+        data.append(Datum(date, e, e / sd))
+    if not data:
+        raise ValueError(f"{series}: no one-step forecast with its outcome")
+    return Track(series, data[-1].date, sd, data, title)
 
 
 def track(rep: ForecastReport, title: str = "") -> Track:
@@ -122,10 +204,11 @@ class Tracking:
                       + ("".join(f"  {x.date} ({x.z:+.1f})" for x in before))).rstrip())
         for t in self.uncalibrated():
             k, n = len(t.abnormal(self.band)), len(t.data)
-            L.append(f"OUT OF CALIBRATION: {t.title or t.series} has {k} of {n} data "
+            L.append(f"TOO MANY: {t.title or t.series} has {k} of {n} data "
                      f"beyond {self.band:g} SD, where its model announces "
-                     f"{n * math.erfc(self.band / math.sqrt(2.0)):.1f}: its standard "
-                     "deviation is no longer that of its errors.")
+                     f"{n * math.erfc(self.band / math.sqrt(2.0)):.1f} ("
+                     + ", ".join(f"{y}: {a} of {b}" for y, a, b in t.by_year(self.band))
+                     + "): an episode to intervene or a re-estimation pending.")
         return "\n".join(L)
 
 

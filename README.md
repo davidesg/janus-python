@@ -50,15 +50,20 @@ print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
 * `tracking` measures each datum against the standard deviation of its
   one-step forecast, from the ERR of the same table, and marks those beyond
   two standard deviations (the lines of fuf's graph of errors).
+  Many of them together are not a signal but an episode the model does not
+  know, or a change that has stayed: the table says so, and `track_history`
+  shows it year by year from a rolling-origin evaluation (where it begins,
+  whether it has closed). It calls for intervention analysis and a
+  re-estimation, not for discarding the model.
 
 * `read_service` reads the registry of a service, a TOML file with its
   chapters and, per series, the engine's `.out`, title, unit, source and
   comments, and `Service.bulletin()` writes the bulletin of the origin: the
   signals first, then the tracking and the summary of each chapter.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has six tools:
-`compare_forecasts`, `compare_models`, `forecast_report`, which reads back the FORECAST REPORT
-of any engine's `.out`, `summary_table`, `tracking_table` and
-`service_bulletin`.
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has seven tools:
+`compare_forecasts`, `compare_models`, `forecast_report`, which reads back
+the FORECAST REPORT of any engine's `.out`, `summary_table`,
+`tracking_table`, `tracking_history` and `service_bulletin`.
 
 The page of each series is the engines' own (fuf's report); janus draws none.

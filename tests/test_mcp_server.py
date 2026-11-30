@@ -82,3 +82,15 @@ def test_compare_models():
     assert "transfer: forecasts worse: it is not kept" in t
     assert "itself: not told apart" in t
     assert compare_models(u, {"x": "nowhere.csv"}, "CPI").startswith("NOT READ")
+
+
+def test_tracking_history():
+    from janus_tseries.mcp_server import tracking_history
+    e = os.path.join(D, "engines")
+    t = tracking_history(os.path.join(e, "drvarma_IPC3_diag.recursive"),
+                         os.path.join(e, "drvarma_IPC_ES_FR_O240.out"), "IPC_ES", 2002,
+                         actuals=os.path.join(e, "IPC_ES.txt"))
+    L = t.splitlines()
+    assert L[1] == "TRACKING HISTORY: IPC_ES" and "(SD 0.2503)" in L[2]
+    assert [l.split()[0] for l in L[5:9]] == ["2020", "2021", "2022", "2023"]
+    assert tracking_history("nowhere", "nowhere", "X", 2002).startswith("NOT READ")

@@ -105,9 +105,9 @@ class Service:
         L += [f"  {ch}: {name} ({z:+.1f} SD)" for ch, name, z in s] + [""]
         u = self.uncalibrated(band)
         if u:
-            L += [f"MODELS OUT OF CALIBRATION: {len(u)} (more data beyond {band:g} SD "
-                  "than the model announces; its bands and its P+ say less than "
-                  "they claim)"]
+            L += [f"TOO MANY DATA BEYOND {band:g} SD: {len(u)} series (more than their "
+                  "model announces: an episode to intervene or a re-estimation "
+                  "pending; meanwhile bands and P+ say less than they claim)"]
             L += [f"  {ch}: {name} ({k} of {n})" for ch, name, k, n in u] + [""]
         for c in self.chapters:
             L += [c.tracking(band).table(), "", c.summary().table(), ""]

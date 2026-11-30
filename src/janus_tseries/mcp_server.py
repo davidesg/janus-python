@@ -10,7 +10,7 @@ from .evaluation import read_evaluation, read_values
 from .report import read_reports
 from .service import read_service
 from .summary import summary
-from .tracking import BAND, tracking
+from .tracking import BAND, track, track_history, tracking
 
 _INSTRUCTIONS = """\
 You are janus: forecasting and tracking across the ATSW suite (art/fue,
@@ -65,10 +65,12 @@ a SIGNAL, not a verdict on the model: say it, and ask what happened that month
 (a strike, a tax, a change in the statistic) before proposing to touch the
 model; if there is a cause, it is an intervention, and interventions are
 art's. MANY data beyond the band are another matter, and the table says it
-(OUT OF CALIBRATION): the standard deviation of the model is no longer that
-of its errors, so its bands and its P+ say less than they claim. That is a
-signal about the MODEL: it asks for a re-estimation on a recent window, or
-for the model to be looked at again. The ERR are errors of true forecasts only if the run held the
+(TOO MANY): an EPISODE the model does not know (in prices, 2020-2023: the
+pandemic and the war in Ukraine) or a change that has stayed. It does not
+condemn the model: it calls for intervention analysis of the episode (art)
+and a re-estimation with the sample to date; meanwhile the bands and the P+
+say less than they claim. tracking_history shows it year by year, from a
+rolling-origin evaluation: where the episode begins and whether it has closed. The ERR are errors of true forecasts only if the run held the
 estimation window and moved the origin (-estwin E -O g in the engines); with
 the parameters estimated on the whole sample they are residuals, and the
 table cannot tell: ask how the .out was written if you do not know.
@@ -250,6 +252,32 @@ def service_bulletin(registry: str, band: float = BAND) -> str:
         return f"NOT READ: {e}"
 
 
+def tracking_history(evaluation: str, out: str, series: str, start_year: int,
+                     start_period: int = 1, freq: int = 12, log: bool = True,
+                     actuals: str = "", band: float = BAND) -> str:
+    """Year by year, how many one-step errors fell beyond the band: an episode
+    or a change that stays?
+
+    evaluation: the rolling-origin evaluation of the model (drtran -C, drvarma
+    or drvec .recursive). out: an .out of the same model with the FORECAST
+    REPORT of the series, for its one-step standard deviation. start_year,
+    start_period: the date of observation 1. freq: observations per year.
+    log: the model is in logarithms (the error is then the log difference in
+    per cent, as fuf writes ERR). actuals: the data of the series, when the
+    evaluation carries no outcome (drvarma).
+    """
+    try:
+        ev = _evaluation(evaluation, series, actuals)
+        reps = [r for r in read_reports(out) if r.series == series]
+        if not reps:
+            return f"NOT READ: no FORECAST REPORT of {series!r} in {out}"
+        t = track_history(ev, series, track(reps[0]).sd, (start_year, start_period),
+                          freq, log)
+        return "```\n" + t.history(band) + "\n```"
+    except (OSError, ValueError) as e:
+        return f"NOT READ: {e}"
+
+
 def main() -> None:
     try:
         from mcp.server.fastmcp import FastMCP
@@ -263,6 +291,7 @@ def main() -> None:
     server.tool()(forecast_report)
     server.tool()(summary_table)
     server.tool()(tracking_table)
+    server.tool()(tracking_history)
     server.tool()(service_bulletin)
     server.run()
 

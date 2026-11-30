@@ -57,23 +57,65 @@ def test_drvec_is_read_the_same():
         ("muskrat", False), ("mink", True)]
 
 
-def test_many_data_beyond_the_band_is_the_model_not_the_economy():
+def test_many_data_beyond_the_band_are_an_episode_not_a_signal():
     """Two of six beyond 2 SD: a calibrated model shows that with p = 0.03;
     three of six, with p = 0.0017."""
     from janus_tseries.tracking import Datum, Track, Tracking
     def tr(zs):
-        return Track("Y", "1/2000", 1.0, [Datum(str(i), z, z) for i, z in enumerate(zs)])
+        return Track("Y", "1/2000", 1.0, [Datum(f"{i + 1}/2000", z, z) for i, z in enumerate(zs)])
     assert tr([0, 0, 0, 0, 0, 3]).calibrated()          # one signal is a signal
     assert tr([0, 3, 0, 0, 0, 3]).calibrated()
     bad = tr([0, 3, -3, 0, 0, 3])
     assert not bad.calibrated() and bad.calibrated(band=3.5)
     k = Tracking("", [bad])
     assert k.uncalibrated() == [bad]
-    assert k.table().splitlines()[-1].startswith(
-        "OUT OF CALIBRATION: Y has 3 of 6 data beyond 2 SD, where its model announces 0.3")
+    assert k.table().splitlines()[-1] == (
+        "TOO MANY: Y has 3 of 6 data beyond 2 SD, where its model announces 0.3 "
+        "(2000: 3 of 6): an episode to intervene or a re-estimation pending.")
 
 
 def test_the_real_cases_are_calibrated_or_not():
     k = tracking(reps("engines", "drvarma_IPC_ES_FR_O240.out"))
     assert [t.series for t in k.uncalibrated()] == ["IPC_ES"]      # 3 of 7
     assert tracking(reps("fuf", "FR_CPI.fuf.out")).uncalibrated() == []
+
+
+def _history(zs_by_year):
+    from janus_tseries import Evaluation, Row, track_history
+    rows, o = [], 0
+    for zs in zs_by_year:
+        for z in zs:
+            o += 1                       # origin o forecasts observation o + 1
+            rows.append(Row("Y", o, 1, 100.0 + z, 100.0))
+    # observation 1 is 12/1999, so observation o + 1 falls in month o of 2000...
+    return track_history(Evaluation(rows), "Y", 1.0, (1999, 12), 12, log=False)
+
+
+def test_the_history_tells_an_episode_that_closed():
+    quiet, storm = [0.0] * 12, [3.0, -3.0, 0.0, 3.0] * 3
+    t = _history([quiet, storm, storm, quiet, quiet])
+    assert (t.data[0].date, t.data[-1].date) == ("1/2000", "12/2004")
+    assert t.by_year() == [(2000, 0, 12), (2001, 9, 12), (2002, 9, 12),
+                           (2003, 0, 12), (2004, 0, 12)]
+    h = t.history().splitlines()
+    assert h[4].split() == ["2000", "0", "12", "0.5"]
+    assert h[5].split() == ["2001", "9", "12", "0.5", "*"]
+    assert h[-1].startswith("Too many in 2001-2002; it has closed since")
+
+
+def test_the_history_tells_one_that_has_not():
+    quiet, storm = [0.0] * 12, [3.0, -3.0, 0.0, 3.0] * 3
+    assert "has NOT closed" in _history([quiet, storm, quiet, storm]).history()
+    assert "has NOT closed" in _history([quiet, storm, storm, quiet]).history()
+    assert _history([quiet, quiet]).history().endswith(
+        "No year has more than the model announces.")
+
+
+def test_in_logarithms_the_error_is_the_log_difference_in_per_cent():
+    import math
+    from janus_tseries import Evaluation, Row, track_history
+    t = track_history(Evaluation([Row("Y", 5, 1, 102.0, 100.0), Row("Y", 5, 2, 9.0, 1.0)]),
+                      "Y", 0.5, (2002, 1))
+    (d,) = t.data
+    assert d.date == "6/2002" and d.err == pytest.approx(100 * math.log(1.02))
+    assert d.z == pytest.approx(d.err / 0.5)
