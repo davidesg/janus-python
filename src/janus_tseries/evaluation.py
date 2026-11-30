@@ -130,3 +130,18 @@ def read_evaluation(path: str, series: str = "") -> Evaluation:
     if not ev.rows:
         raise ValueError(f"{path}: no rows")
     return ev
+
+
+def read_values(path: str) -> list[float]:
+    """The data of a series from a text file, one observation per line, in
+    order: the LAST field of each line that is a number (so a column of
+    numbers and a `date,value` CSV both read; a heading is skipped)."""
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for l in fh:
+            t = l.replace(",", " ").replace(";", " ").split()
+            if t and _num(t[-1]) is not None:
+                out.append(float(t[-1]))
+    if not out:
+        raise ValueError(f"{path}: no numbers in it")
+    return out

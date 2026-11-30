@@ -4,8 +4,9 @@ The library needs nothing; the server needs `mcp` (the extra `janus-tseries[mcp]
 """
 from __future__ import annotations
 
-from .compare import NotComparable, compare
-from .evaluation import read_evaluation
+from .compare import (MATERIAL, NotComparable, compare, compare_several,
+                      table_several)
+from .evaluation import read_evaluation, read_values
 from .report import read_reports
 from .service import read_service
 from .summary import summary
@@ -38,6 +39,12 @@ second. Each engine writes its evaluation so:
           -> NAME.recursive (it has no outcomes: janus takes them from the
           other evaluation)
   drvec   BASE p r q ... -f H -estwin E     -> BASE.recursive
+A difference counts at a horizon only when it is significant (Diebold-Mariano)
+AND material (the RMSE at least 2 % apart): with many horizons some test
+passes on a ratio of 0.998, and that is two models that forecast the same.
+With more than two models, compare_models puts them side by side against the
+simplest. When the files carry no outcomes (drvarma) give the data of the
+series in `actuals`.
 Read the table to the user as it is: the ratio and its sign hold at every
 horizon; p is strong at short horizons and weak where n_eff is small. Run it
 on more than one hold-out when the data allow: a verdict that changes sign
@@ -71,9 +78,21 @@ origin the bulletin says so: it is not one bulletin until they do.
 """
 
 
+def _evaluation(path: str, series: str, actuals: str):
+    ev = read_evaluation(path, series)
+    if actuals:
+        name = series or (ev.series[0] if len(ev.series) == 1 else "")
+        if not name:
+            raise ValueError(f"name the series: {path} carries {ev.series}")
+        ev = ev.with_actuals(name, read_values(actuals))
+    return ev
+
+
 def compare_forecasts(yardstick: str, model: str, series: str = "",
                       series_in_model: str = "", label_yardstick: str = "A",
-                      label_model: str = "B", alpha: float = 0.05) -> str:
+                      label_model: str = "B", alpha: float = 0.05,
+                      material: float = MATERIAL, balanced: bool = False,
+                      actuals: str = "") -> str:
     """Is the larger model kept over its yardstick? By their forecasts.
 
     yardstick, model: paths of two rolling-origin evaluations written by the
@@ -81,19 +100,51 @@ def compare_forecasts(yardstick: str, model: str, series: str = "",
     first. series: the series to judge, by its name in the files (a drtran CSV
     carries one series and no name: then `series` names it). series_in_model:
     its name in the second file, when it differs.
+    material: a difference counts only if the RMSE are at least this far
+    apart (0.02: 2 %), besides Diebold-Mariano at `alpha`.
+    balanced: judge every horizon on the same origins (those with all of them).
+    actuals: a text file with the data of the series, one observation per line
+    (or a date,value CSV), in the units of the forecasts. Needed when neither
+    file carries the outcomes: drvarma writes none.
 
     Returns, horizon by horizon, n, n_eff, the RMSE of each, the ratio,
     Diebold-Mariano with its p, the reading, and the verdict of the rule.
     """
     try:
-        a = read_evaluation(yardstick, series)
-        b = read_evaluation(model, series_in_model or series)
+        a = _evaluation(yardstick, series, actuals)
+        b = _evaluation(model, series_in_model or series, actuals)
         c = compare(a, b, series, series_in_model,
-                    labels=(label_yardstick, label_model))
+                    labels=(label_yardstick, label_model), balanced=balanced)
     except (OSError, ValueError) as e:      # NotComparable is a ValueError
         kind = "NOT COMPARABLE" if isinstance(e, NotComparable) else "NOT READ"
         return f"{kind}: {e}"
-    return "```\n" + c.table(alpha) + "\n```"
+    return "```\n" + c.table(alpha, material) + "\n```"
+
+
+def compare_models(yardstick: str, models: dict[str, str], series: str = "",
+                   label_yardstick: str = "A", alpha: float = 0.05,
+                   material: float = MATERIAL, balanced: bool = True,
+                   actuals: str = "") -> str:
+    """Several models against one yardstick, side by side, on one series.
+
+    yardstick: the evaluation of the simplest model. models: label -> path of
+    the evaluation of each of the others. The rest as in compare_forecasts;
+    here the origins are balanced unless told otherwise, so that the columns
+    are read on the same forecasts.
+
+    Returns, per horizon, the RMSE of the yardstick and the ratio of each
+    model over it, marked + or - where the difference counts, and the verdict
+    of each. For the whole table of one of them, compare_forecasts.
+    """
+    try:
+        a = _evaluation(yardstick, series, actuals)
+        cs = compare_several(a, {k: _evaluation(p, series, actuals)
+                                 for k, p in models.items()},
+                             series, label_yardstick, balanced)
+        return "```\n" + table_several(cs, alpha, material) + "\n```"
+    except (OSError, ValueError) as e:
+        kind = "NOT COMPARABLE" if isinstance(e, NotComparable) else "NOT READ"
+        return f"{kind}: {e}"
 
 
 def forecast_report(out: str, series: str = "") -> str:
@@ -204,6 +255,7 @@ def main() -> None:
     server = FastMCP("janus — forecasting and tracking across the ATSW suite",
                      instructions=_INSTRUCTIONS)
     server.tool()(compare_forecasts)
+    server.tool()(compare_models)
     server.tool()(forecast_report)
     server.tool()(summary_table)
     server.tool()(tracking_table)

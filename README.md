@@ -30,8 +30,15 @@ print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
   `lib/fcomp` of the suite and gives its numbers. It refuses two evaluations
   scored against different data.
 * The verdict is the rule of the suite: the larger model is kept over its
-  yardstick if and only if it forecasts better out of sample. Levels are in
-  the units of the files.
+  yardstick if and only if it forecasts better out of sample. A difference
+  counts at a horizon only when Diebold-Mariano is significant AND the RMSE
+  are at least 2 % apart (`MATERIAL`): over many horizons some test passes on
+  a ratio of 0.998, and that is two models that forecast the same. Levels are
+  in the units of the files.
+* `compare(..., balanced=True)` judges every horizon on the same origins
+  (those that have all of them); `compare_several` and `table_several` put
+  several models side by side against one yardstick; `read_values` reads the
+  data of a series for `with_actuals`.
 
 * `summary` builds the summary table of a chapter of the service (Treadway,
   J. of Forecasting 13, 1994, figure 2) from the FORECAST REPORT of each
@@ -49,8 +56,8 @@ print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
   comments, and `Service.bulletin()` writes the bulletin of the origin: the
   signals first, then the tracking and the summary of each chapter.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has five tools:
-`compare_forecasts`, `forecast_report`, which reads back the FORECAST REPORT
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has six tools:
+`compare_forecasts`, `compare_models`, `forecast_report`, which reads back the FORECAST REPORT
 of any engine's `.out`, `summary_table`, `tracking_table` and
 `service_bulletin`.
 

@@ -60,3 +60,25 @@ def test_service_bulletin():
     t = service_bulletin(r)
     assert t.startswith("```\nA service of two chapters") and "SIGNALS: 1 last datum" in t
     assert service_bulletin("nowhere.toml").startswith("NOT READ")
+
+
+def test_drvarma_alone_needs_the_data_and_takes_it():
+    """Two drvarma files carry no outcome; with the data they are judged, and
+    balanced every horizon has the same origins."""
+    e = os.path.join(D, "engines", "drvarma_IPC3_diag.recursive")
+    data = os.path.join(D, "engines", "IPC_ES.txt")
+    assert compare_forecasts(e, e, "IPC_ES").startswith("NOT COMPARABLE")
+    t = compare_forecasts(e, e, "IPC_ES", actuals=data, balanced=True).splitlines()
+    assert t[1].endswith("24 origins in common.")
+    assert {l.split()[1] for l in t[4:28]} == {"24"}
+
+
+def test_compare_models():
+    from janus_tseries.mcp_server import compare_models
+    u = os.path.join(D, "fcomp", "airline_uni.csv")
+    w = os.path.join(D, "fcomp", "airline_wti.csv")
+    t = compare_models(u, {"transfer": w, "itself": u}, "CPI", "univariate")
+    assert "2 models against univariate" in t
+    assert "transfer: forecasts worse: it is not kept" in t
+    assert "itself: not told apart" in t
+    assert compare_models(u, {"x": "nowhere.csv"}, "CPI").startswith("NOT READ")

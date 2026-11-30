@@ -91,3 +91,61 @@ def test_the_t_tail():
 
 def test_dm_needs_two_pairs():
     assert diebold_mariano([1.0], [2.0], 1) is None
+
+
+def _ev(errors_by_h):
+    """An evaluation whose errors are given: the outcome is 0, the forecast -e."""
+    from janus_tseries import Evaluation, Row
+    return Evaluation([Row("Y", o, h, 0.0, -e)
+                       for h, es in errors_by_h.items() for o, e in enumerate(es, 1)])
+
+
+def test_a_significant_difference_under_two_per_cent_is_no_difference():
+    """B's errors are A's shrunk by 1 %: Diebold-Mariano cannot miss it, and
+    the two forecast the same."""
+    import random
+    from janus_tseries import MATERIAL, compare
+    rng = random.Random(7)
+    e = [rng.gauss(0.0, 1.0) for _ in range(60)]
+    c = compare(_ev({1: e}), _ev({1: [0.99 * x for x in e]}))
+    H = c.horizons[0]
+    assert H.ratio == pytest.approx(0.99) and H.p < 0.001
+    assert MATERIAL == 0.02
+    assert H.reading() == "same" and H.reading(material=0.0) == "better"
+    assert c.verdict() == "no gain" and c.verdict(material=0.0) == "improves"
+    t = c.table()
+    assert "at least 2 % apart" in t
+    assert "Significant but under 2 % of RMSE, so not a difference: h = 1." in t
+    c = compare(_ev({1: e}), _ev({1: [0.9 * x for x in e]}))
+    assert c.verdict() == "improves"
+    c = compare(_ev({1: [0.9 * x for x in e]}), _ev({1: e}))
+    assert c.verdict() == "worsens"
+
+
+def test_balanced_origins():
+    """Origins 1..10 have h = 1, only 1..6 have h = 2: balanced keeps the six."""
+    from janus_tseries import compare
+    e1, e2 = [float(i) for i in range(1, 11)], [float(i) for i in range(1, 7)]
+    a = _ev({1: e1, 2: e2})
+    b = _ev({1: [2 * x for x in e1], 2: [2 * x for x in e2]})
+    assert [H.n for H in compare(a, b).horizons] == [10, 6]
+    c = compare(a, b, balanced=True)
+    assert [H.n for H in c.horizons] == [6, 6] and c.origins == 6
+
+
+def test_several_models_side_by_side():
+    import random
+    from janus_tseries import compare_several, table_several
+    rng = random.Random(3)
+    e = [rng.gauss(0.0, 1.0) for _ in range(60)]
+    cs = compare_several(_ev({1: e}), {"near": _ev({1: [0.99 * x for x in e]}),
+                                       "good": _ev({1: [0.8 * x for x in e]}),
+                                       "bad": _ev({1: [1.3 * x for x in e]})},
+                         label="base")
+    assert [c.verdict() for c in cs] == ["no gain", "improves", "worsens"]
+    t = table_several(cs).splitlines()
+    assert t[2].split() == ["h", "RMSE", "base", "near", "good", "bad"]
+    assert t[3].split()[2:] == ["0.990", "0.800", "+", "1.300", "-"]
+    assert t[-3:] == ["near: not told apart: not justified by its forecasts (60 origins).",
+                      "good: forecasts better: it is kept (60 origins).",
+                      "bad: forecasts worse: it is not kept (60 origins)."]

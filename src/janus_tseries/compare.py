@@ -11,6 +11,11 @@ Newbold (1997), with the t of N - 1 degrees of freedom.
 
 ratio < 1 and DM > 0 say the same thing: B forecasts better than A.
 
+A difference counts at a horizon only when it is BOTH significant
+(Diebold-Mariano) and material: the RMSE of B at least 2 % away from that of
+A. Significance alone is not enough: over many horizons some test passes on a
+ratio of 0.998, and two models that forecast the same are then told apart.
+
 This is `lib/fcomp` of the suite (atsw-gui), line for line, and gives its
 numbers: tests/test_compare.py holds it to them.
 """
@@ -96,6 +101,10 @@ def diebold_mariano(ea, eb, h: int):
     return stat, t_two_sided(stat, n - 1.0)
 
 
+#: a ratio closer to 1 than this is no difference, whatever its p
+MATERIAL = 0.02
+
+
 @dataclass
 class Horizon:
     h: int
@@ -116,10 +125,13 @@ class Horizon:
         origins share h - 1 targets, so about n / h of them are independent."""
         return self.n / self.h
 
-    def reading(self, alpha: float = 0.05) -> str:
+    def reading(self, alpha: float = 0.05, material: float = MATERIAL) -> str:
         """"better", "worse" or "same": B against A at this horizon. It is
-        better or worse only when Diebold-Mariano says so at `alpha`."""
+        better or worse only when Diebold-Mariano says so at `alpha` AND the
+        ratio of the RMSE is at least `material` away from 1."""
         if self.p is None or self.dm is None or self.p >= alpha:
+            return "same"
+        if abs(self.ratio - 1.0) < material:
             return "same"
         return "better" if self.dm > 0.0 else "worse"
 
@@ -134,7 +146,7 @@ class Comparison:
     label_a: str = "A"
     label_b: str = "B"
 
-    def verdict(self, alpha: float = 0.05) -> str:
+    def verdict(self, alpha: float = 0.05, material: float = MATERIAL) -> str:
         """The rule of the suite: the larger model B is kept over its
         yardstick A if and only if it forecasts better out of sample.
 
@@ -144,7 +156,7 @@ class Comparison:
         "no gain":  no horizon tells them apart; B is not justified by its
                     forecasts and the simpler A stands.
         """
-        r = {H.reading(alpha) for H in self.horizons}
+        r = {H.reading(alpha, material) for H in self.horizons}
         if "better" in r and "worse" in r:
             return "mixed"
         if "better" in r:
@@ -153,7 +165,7 @@ class Comparison:
             return "worsens"
         return "no gain"
 
-    def table(self, alpha: float = 0.05) -> str:
+    def table(self, alpha: float = 0.05, material: float = MATERIAL) -> str:
         a, b = self.label_a, self.label_b
         w = max(14, len(a) + 7, len(b) + 7)
         L = [f"{self.series}: {b} against {a}, the yardstick. "
@@ -164,17 +176,23 @@ class Comparison:
         for H in self.horizons:
             dm = f"{H.dm:8.2f}{H.p:8.4f}" if H.dm is not None else f"{'-':>8}{'-':>8}"
             L.append(f"{H.h:>4}{H.n:>5}{H.n_eff:>7.1f}{H.rmse_a:>{w}.6f}"
-                     f"{H.rmse_b:>{w}.6f}{H.ratio:>8.3f}{dm}  {H.reading(alpha)}")
-        v = self.verdict(alpha)
+                     f"{H.rmse_b:>{w}.6f}{H.ratio:>8.3f}{dm}  {H.reading(alpha, material)}")
+        v = self.verdict(alpha, material)
         L += ["", {
             "improves": f"{b} forecasts better than {a} out of sample: it is kept.",
             "worsens": f"{b} forecasts worse than {a} out of sample: it is not kept.",
             "mixed": f"{b} forecasts better than {a} at some horizons and worse at "
                      "others: the horizon of interest decides.",
             "no gain": f"No horizon tells {b} from {a} (Diebold-Mariano at "
-                       f"{alpha:g}): {b} is not justified by its forecasts and "
+                       f"{alpha:g} and an RMSE at least {100 * material:g} % "
+                       f"apart): {b} is not justified by its forecasts and "
                        f"{a} stands.",
         }[v]]
+        small = [H.h for H in self.horizons if H.reading(alpha, 0.0) != "same"
+                 and H.reading(alpha, material) == "same"]
+        if small:
+            L.append(f"Significant but under {100 * material:g} % of RMSE, so not "
+                     f"a difference: h = {', '.join(map(str, small))}.")
         thin = [H.h for H in self.horizons if H.n_eff < 5.0]
         if thin:
             L.append(f"With n_eff below 5 (h = {thin[0]}"
@@ -196,7 +214,8 @@ class NotComparable(ValueError):
 
 def compare(a: Evaluation, b: Evaluation, series: str = "",
             series_b: str = "", tol: float = 1e-6,
-            labels: tuple[str, str] = ("A", "B")) -> Comparison:
+            labels: tuple[str, str] = ("A", "B"),
+            balanced: bool = False) -> Comparison:
     """A, the yardstick, against B, the model under test, on one series.
 
     The pairs are (origin, horizon), in A's order. Both must have been scored
@@ -204,6 +223,10 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
     more than `tol` (relative), the comparison is refused, because then the
     two are not the same series or not the same data. Where only one carries
     them (drvarma writes none) the other's are used for both.
+
+    balanced: keep only the origins that have EVERY horizon, so that all
+    horizons are judged on the same origins (drtran -C writes them so; drvarma
+    and drvec roll the origin to the end of the data and n falls with h).
     """
     sa = series or (a.series[0] if len(a.series) == 1 else "")
     if not sa:
@@ -229,7 +252,16 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
             raise NotComparable(
                 f"origin {r.origin}, h = {r.horizon}: A was scored against "
                 f"{act_a} and B against {act_b}; they are not the same data")
-        pairs.append((r.horizon, act_a - r.forecast, act_b - o.forecast))
+        pairs.append((r.horizon, act_a - r.forecast, act_b - o.forecast, r.origin))
+    if balanced and pairs:
+        H_all = {p[0] for p in pairs}
+        have: dict[int, set[int]] = {}
+        for p in pairs:
+            have.setdefault(p[3], set()).add(p[0])
+        pairs = [p for p in pairs if have[p[3]] == H_all]
+        if not pairs:
+            raise NotComparable("no origin has every horizon: nothing balanced")
+    pairs = [p[:3] for p in pairs]
     if not pairs:
         raise NotComparable("no (origin, horizon) in common with a known outcome")
     out = Comparison(series=sa, label_a=labels[0], label_b=labels[1],
@@ -254,3 +286,46 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
             H.dm, H.p = t
         out.horizons.append(H)
     return out
+
+
+def compare_several(yardstick: Evaluation, models: dict[str, Evaluation],
+                    series: str = "", label: str = "A",
+                    balanced: bool = False) -> list[Comparison]:
+    """Each model against the same yardstick, on one series: one Comparison
+    per model, in the order given, labelled by its key."""
+    return [compare(yardstick, m, series, labels=(label, k), balanced=balanced)
+            for k, m in models.items()]
+
+
+def table_several(cs: list[Comparison], alpha: float = 0.05,
+                  material: float = MATERIAL) -> str:
+    """The comparisons of `compare_several` side by side: per horizon the
+    RMSE of the yardstick and, per model, its ratio with a mark (+ better,
+    - worse) where the difference counts; then the verdict of each."""
+    if not cs:
+        raise ValueError("nothing to tabulate")
+    a = cs[0].label_a
+    w = max([12] + [len(c.label_b) + 3 for c in cs])
+    L = [f"{cs[0].series}: {len(cs)} models against {a}, the yardstick. Ratio of "
+         f"RMSE over {a}'s; + better, - worse (Diebold-Mariano at {alpha:g} and "
+         f"at least {100 * material:g} % apart).", "",
+         f"{'h':>4}{'RMSE ' + a:>{max(14, len(a) + 7)}}"
+         + "".join(f"{c.label_b:>{w}}" for c in cs)]
+    for h in sorted({H.h for c in cs for H in c.horizons}):
+        row = {c.label_b: next((H for H in c.horizons if H.h == h), None) for c in cs}
+        first = next(H for H in row.values() if H)
+        cells = ""
+        for c in cs:
+            H = row[c.label_b]
+            mark = {"better": " +", "worse": " -", "same": "  "}[
+                H.reading(alpha, material)] if H else "  "
+            cells += (f"{H.ratio:>{w - 2}.3f}{mark}" if H else f"{'-':>{w - 2}}  ")
+        L.append(f"{h:>4}{first.rmse_a:>{max(14, len(a) + 7)}.6f}{cells}")
+    L.append("")
+    says = {"improves": "forecasts better: it is kept",
+            "worsens": "forecasts worse: it is not kept",
+            "mixed": "better at some horizons and worse at others",
+            "no gain": "not told apart: not justified by its forecasts"}
+    L += [f"{c.label_b}: {says[c.verdict(alpha, material)]} "
+          f"({c.origins} origins)." for c in cs]
+    return "\n".join(L)
