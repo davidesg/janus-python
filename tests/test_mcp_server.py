@@ -32,3 +32,14 @@ def test_forecast_report():
     assert t.startswith("mink: origin 1899, 4 ahead") and "muskrat" not in t
     assert "-0.4389" in t
     assert forecast_report("nowhere.out").startswith("NOT READ")
+
+
+def test_summary_table():
+    from janus_tseries.mcp_server import summary_table
+    f = os.path.join(os.path.dirname(__file__), "data", "fuf")
+    t = summary_table([os.path.join(f, "FR_CPI.fuf.out"),
+                       os.path.join(f, "IPC_ES_m02.out")], chapter="Prices")
+    assert t.startswith("```\nSUMMARY: Prices") and t.endswith("```")
+    assert " 54" in t.splitlines()[7]
+    assert summary_table(["nowhere.out"]).startswith("NOT READ")
+    assert summary_table([]).startswith("NOT READ")

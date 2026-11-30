@@ -33,8 +33,17 @@ print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
   yardstick if and only if it forecasts better out of sample. Levels are in
   the units of the files.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has two tools so
-far: `compare_forecasts` and `forecast_report`, which reads back the FORECAST
-REPORT of any engine's `.out`.
+* `summary` builds the summary table of a chapter of the service (Treadway,
+  J. of Forecasting 13, 1994, figure 2) from the FORECAST REPORT of each
+  series: the variation over one year at the last observed end of year and at
+  the next two, each forecast with its standard deviation, and P+, the
+  probability that this year ends above the last one
+  (`Phi((forecast - last observed) / SD)`, in per cent, within 1..99).
 
-Not yet: the SPS report and the tracking (function 2).
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has three tools
+so far: `compare_forecasts`, `forecast_report`, which reads back the FORECAST
+REPORT of any engine's `.out`, and `summary_table`.
+
+Not yet, of function 2: the registry of the service (series, chapters, titles,
+units, sources), the tracking of each new datum against its one-step standard
+deviation, and the page of the report.

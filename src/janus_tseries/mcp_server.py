@@ -7,6 +7,7 @@ from __future__ import annotations
 from .compare import NotComparable, compare
 from .evaluation import read_evaluation
 from .report import read_reports
+from .summary import summary
 
 _INSTRUCTIONS = """\
 You are janus: forecasting and tracking across the ATSW suite (art/fue,
@@ -39,6 +40,14 @@ Read the table to the user as it is: the ratio and its sign hold at every
 horizon; p is strong at short horizons and weak where n_eff is small. Run it
 on more than one hold-out when the data allow: a verdict that changes sign
 between periods IS the finding.
+
+THE SERVICE (summary_table). A forecasting and tracking service is a periodic
+operation over many indicators, in chapters. Its summary table has one line
+per series: the variation over one year at the last observed end of year and
+at the next two, with the standard deviation of each forecast, and P+, the
+probability that this year ends above the last one. A P+ near 50 says the
+forecast does not tell the two years apart; near 1 or 99, that it does. It is
+read from the FORECAST REPORT of each series (forecast_report shows it whole).
 """
 
 
@@ -97,6 +106,33 @@ def forecast_report(out: str, series: str = "") -> str:
     return "\n".join(L).rstrip()
 
 
+def summary_table(outs: list[str], chapter: str = "",
+                  titles: dict[str, str] | None = None,
+                  comments: dict[str, str] | None = None) -> str:
+    """The summary table of a chapter of the service, one line per series.
+
+    outs: the .out of the engines (fuf, drtran, drvarma, drvec) with the
+    FORECAST REPORT of the series of the chapter; a file with several series
+    gives one line each. chapter: its title. titles, comments: by the name of
+    the series in its report (a comment is what the analyst declares about the
+    forecast: the interventions of the model, the assumptions).
+
+    Per series: the variation over one year at the last observed end of year
+    and at the next two, the forecasts with their standard deviation in
+    brackets, and P+ (per cent, within 1..99): the probability that the first
+    forecast end of year comes out above the last observed one.
+    """
+    reps = []
+    try:
+        for o in outs:
+            reps += read_reports(o)
+    except (OSError, ValueError) as e:
+        return f"NOT READ: {e}"
+    if not reps:
+        return "NOT READ: no .out given"
+    return "```\n" + summary(reps, chapter, titles, comments).table() + "\n```"
+
+
 def main() -> None:
     try:
         from mcp.server.fastmcp import FastMCP
@@ -107,6 +143,7 @@ def main() -> None:
                      instructions=_INSTRUCTIONS)
     server.tool()(compare_forecasts)
     server.tool()(forecast_report)
+    server.tool()(summary_table)
     server.run()
 
 
