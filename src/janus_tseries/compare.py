@@ -107,8 +107,21 @@ class Horizon:
     bias_a: float               # mean of observed - forecast
     bias_b: float
     ratio: float                # rmse_b / rmse_a
-    dm: float | None = None
+    dm: float | None = None     # > 0: B forecasts better
     p: float | None = None
+
+    @property
+    def n_eff(self) -> float:
+        """Non-overlapping blocks: forecasts h steps ahead from consecutive
+        origins share h - 1 targets, so about n / h of them are independent."""
+        return self.n / self.h
+
+    def reading(self, alpha: float = 0.05) -> str:
+        """"better", "worse" or "same": B against A at this horizon. It is
+        better or worse only when Diebold-Mariano says so at `alpha`."""
+        if self.p is None or self.dm is None or self.p >= alpha:
+            return "same"
+        return "better" if self.dm > 0.0 else "worse"
 
 
 @dataclass
@@ -118,6 +131,63 @@ class Comparison:
     horizons: list[Horizon] = field(default_factory=list)
     dropped_a: int = 0          # rows of A with no pair in B
     dropped_b: int = 0
+    label_a: str = "A"
+    label_b: str = "B"
+
+    def verdict(self, alpha: float = 0.05) -> str:
+        """The rule of the suite: the larger model B is kept over its
+        yardstick A if and only if it forecasts better out of sample.
+
+        "improves": better at some horizon and worse at none.
+        "worsens":  worse at some horizon and better at none.
+        "mixed":    better at some and worse at others.
+        "no gain":  no horizon tells them apart; B is not justified by its
+                    forecasts and the simpler A stands.
+        """
+        r = {H.reading(alpha) for H in self.horizons}
+        if "better" in r and "worse" in r:
+            return "mixed"
+        if "better" in r:
+            return "improves"
+        if "worse" in r:
+            return "worsens"
+        return "no gain"
+
+    def table(self, alpha: float = 0.05) -> str:
+        a, b = self.label_a, self.label_b
+        w = max(14, len(a) + 7, len(b) + 7)
+        L = [f"{self.series}: {b} against {a}, the yardstick. "
+             f"{self.origins} origins in common.",
+             "",
+             f"{'h':>4}{'n':>5}{'n_eff':>7}{'RMSE ' + a:>{w}}{'RMSE ' + b:>{w}}"
+             f"{'ratio':>8}{'DM':>8}{'p':>8}  reading"]
+        for H in self.horizons:
+            dm = f"{H.dm:8.2f}{H.p:8.4f}" if H.dm is not None else f"{'-':>8}{'-':>8}"
+            L.append(f"{H.h:>4}{H.n:>5}{H.n_eff:>7.1f}{H.rmse_a:>{w}.6f}"
+                     f"{H.rmse_b:>{w}.6f}{H.ratio:>8.3f}{dm}  {H.reading(alpha)}")
+        v = self.verdict(alpha)
+        L += ["", {
+            "improves": f"{b} forecasts better than {a} out of sample: it is kept.",
+            "worsens": f"{b} forecasts worse than {a} out of sample: it is not kept.",
+            "mixed": f"{b} forecasts better than {a} at some horizons and worse at "
+                     "others: the horizon of interest decides.",
+            "no gain": f"No horizon tells {b} from {a} (Diebold-Mariano at "
+                       f"{alpha:g}): {b} is not justified by its forecasts and "
+                       f"{a} stands.",
+        }[v]]
+        thin = [H.h for H in self.horizons if H.n_eff < 5.0]
+        if thin:
+            L.append(f"With n_eff below 5 (h = {thin[0]}"
+                     + (f" to {thin[-1]}" if len(thin) > 1 else "") + ") the ratio "
+                     "and its sign hold, but p rests on very few independent "
+                     "forecasts.")
+        if self.dropped_a or self.dropped_b:
+            L.append(f"Left out, with no pair or no outcome: {self.dropped_a} "
+                     f"rows of {a}, {self.dropped_b} of {b}.")
+        return "\n".join(L)
+
+
+SAME = 1e-4     # errors closer than this, relative to the RMSE, are the same
 
 
 class NotComparable(ValueError):
@@ -125,13 +195,15 @@ class NotComparable(ValueError):
 
 
 def compare(a: Evaluation, b: Evaluation, series: str = "",
-            series_b: str = "", tol: float = 1e-6) -> Comparison:
+            series_b: str = "", tol: float = 1e-6,
+            labels: tuple[str, str] = ("A", "B")) -> Comparison:
     """A, the yardstick, against B, the model under test, on one series.
 
     The pairs are (origin, horizon), in A's order. Both must have been scored
     against the SAME observed values: where both carry them and they differ by
     more than `tol` (relative), the comparison is refused, because then the
-    two are not the same series or not the same data.
+    two are not the same series or not the same data. Where only one carries
+    them (drvarma writes none) the other's are used for both.
     """
     sa = series or (a.series[0] if len(a.series) == 1 else "")
     if not sa:
@@ -160,7 +232,7 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
         pairs.append((r.horizon, act_a - r.forecast, act_b - o.forecast))
     if not pairs:
         raise NotComparable("no (origin, horizon) in common with a known outcome")
-    out = Comparison(series=sa,
+    out = Comparison(series=sa, label_a=labels[0], label_b=labels[1],
                      origins=sum(1 for h, *_ in pairs if h == 1),
                      dropped_a=len(ra) - len(pairs), dropped_b=len(rb) - len(pairs))
     for h in sorted({h for h, *_ in pairs}):
@@ -174,7 +246,10 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
                     mae_b=sum(abs(x) for x in eb) / n,
                     bias_a=sum(ea) / n, bias_b=sum(eb) / n,
                     ratio=rmse_b / rmse_a if rmse_a > 0.0 else 0.0)
-        t = diebold_mariano(ea, eb, h)
+        # Two files of the SAME forecasts differ in the last digit they print;
+        # a test on that noise would call one of them better. No test then.
+        same = max(abs(x - y) for x, y in zip(ea, eb)) <= SAME * max(rmse_a, rmse_b)
+        t = None if same else diebold_mariano(ea, eb, h)
         if t is not None:
             H.dm, H.p = t
         out.horizons.append(H)

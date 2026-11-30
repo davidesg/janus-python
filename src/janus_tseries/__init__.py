@@ -8,9 +8,9 @@ and reports.
 
 The convention is fuf's: the error is OBSERVED minus FORECAST.
 """
-from .compare import Comparison, Horizon, compare, diebold_mariano
+from .compare import Comparison, Horizon, NotComparable, compare, diebold_mariano
 from .evaluation import Evaluation, Row, read_evaluation
 
 __version__ = "0.0.1"
-__all__ = ["Comparison", "Horizon", "compare", "diebold_mariano",
+__all__ = ["Comparison", "Horizon", "NotComparable", "compare", "diebold_mariano",
            "Evaluation", "Row", "read_evaluation", "__version__"]
