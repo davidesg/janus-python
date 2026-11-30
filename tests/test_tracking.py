@@ -55,3 +55,25 @@ def test_drvec_is_read_the_same():
     k = tracking(reps("engines", "drvec_mm_q1_O50.out"))
     assert [(t.series, t.last.abnormal()) for t in k.tracks] == [
         ("muskrat", False), ("mink", True)]
+
+
+def test_many_data_beyond_the_band_is_the_model_not_the_economy():
+    """Two of six beyond 2 SD: a calibrated model shows that with p = 0.03;
+    three of six, with p = 0.0017."""
+    from janus_tseries.tracking import Datum, Track, Tracking
+    def tr(zs):
+        return Track("Y", "1/2000", 1.0, [Datum(str(i), z, z) for i, z in enumerate(zs)])
+    assert tr([0, 0, 0, 0, 0, 3]).calibrated()          # one signal is a signal
+    assert tr([0, 3, 0, 0, 0, 3]).calibrated()
+    bad = tr([0, 3, -3, 0, 0, 3])
+    assert not bad.calibrated() and bad.calibrated(band=3.5)
+    k = Tracking("", [bad])
+    assert k.uncalibrated() == [bad]
+    assert k.table().splitlines()[-1].startswith(
+        "OUT OF CALIBRATION: Y has 3 of 6 data beyond 2 SD, where its model announces 0.3")
+
+
+def test_the_real_cases_are_calibrated_or_not():
+    k = tracking(reps("engines", "drvarma_IPC_ES_FR_O240.out"))
+    assert [t.series for t in k.uncalibrated()] == ["IPC_ES"]      # 3 of 7
+    assert tracking(reps("fuf", "FR_CPI.fuf.out")).uncalibrated() == []

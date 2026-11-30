@@ -18,12 +18,22 @@ engines) the ERR after E are errors of true forecasts.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from .report import ForecastReport
 
 #: beyond this many standard deviations a datum is marked: fuf draws its lines there
 BAND = 2.0
+
+#: a model is out of calibration when it has more data beyond the band than a
+#: calibrated one would with this probability
+CALIBRATION = 0.01
+
+
+def _tail(k: int, n: int, p: float) -> float:
+    """P(X >= k) for a binomial (n, p)."""
+    return sum(math.comb(n, i) * p ** i * (1.0 - p) ** (n - i) for i in range(k, n + 1))
 
 
 @dataclass(frozen=True)
@@ -50,6 +60,19 @@ class Track:
 
     def abnormal(self, band: float = BAND) -> list[Datum]:
         return [d for d in self.data if d.abnormal(band)]
+
+    def calibrated(self, band: float = BAND, level: float = CALIBRATION) -> bool:
+        """Are the data beyond the band as few as the model announces?
+
+        One datum beyond two standard deviations is a signal about the
+        ECONOMY. Many are a signal about the MODEL: its standard deviation is
+        no longer that of its errors, and its bands and its P+ say less than
+        they claim. False when a calibrated model (gaussian errors) would
+        show this many or more with probability under `level`.
+        """
+        p = math.erfc(band / math.sqrt(2.0))
+        k = len(self.abnormal(band))
+        return k < 2 or _tail(k, len(self.data), p) >= level
 
 
 def track(rep: ForecastReport, title: str = "") -> Track:
@@ -78,6 +101,10 @@ class Tracking:
         """The series whose LAST datum is beyond the band."""
         return [t for t in self.tracks if t.last.abnormal(self.band)]
 
+    def uncalibrated(self) -> list[Track]:
+        """The series with more data beyond the band than their model announces."""
+        return [t for t in self.tracks if not t.calibrated(self.band)]
+
     def table(self) -> str:
         """One line per series: its last datum, and the abnormal ones before it."""
         name = max([len("SERIES")] + [len(t.title or t.series) for t in self.tracks])
@@ -93,6 +120,12 @@ class Tracking:
                       f"{t.sd:>10.4f}{d.z:>8.2f} {'*' if d.abnormal(self.band) else ' '}"
                       f"   {len(before)} of {len(t.data) - 1}"
                       + ("".join(f"  {x.date} ({x.z:+.1f})" for x in before))).rstrip())
+        for t in self.uncalibrated():
+            k, n = len(t.abnormal(self.band)), len(t.data)
+            L.append(f"OUT OF CALIBRATION: {t.title or t.series} has {k} of {n} data "
+                     f"beyond {self.band:g} SD, where its model announces "
+                     f"{n * math.erfc(self.band / math.sqrt(2.0)):.1f}: its standard "
+                     "deviation is no longer that of its errors.")
         return "\n".join(L)
 
 

@@ -87,6 +87,12 @@ class Service:
         return [(c.title, t.title or t.series, t.last.z)
                 for c in self.chapters for t in c.tracking(band).abnormal()]
 
+    def uncalibrated(self, band: float = BAND) -> list[tuple[str, str, int, int]]:
+        """(chapter, series, data beyond the band, data) of every series with
+        more of them than its model announces."""
+        return [(c.title, t.title or t.series, len(t.abnormal(band)), len(t.data))
+                for c in self.chapters for t in c.tracking(band).uncalibrated()]
+
     def bulletin(self, band: float = BAND) -> str:
         """The bulletin of the origin: signals first, then chapter by chapter."""
         o = self.origins()
@@ -97,6 +103,12 @@ class Service:
         L += [f"SIGNALS: {len(s)} last datum beyond {band:g} SD" if len(s) == 1
               else f"SIGNALS: {len(s)} last data beyond {band:g} SD"]
         L += [f"  {ch}: {name} ({z:+.1f} SD)" for ch, name, z in s] + [""]
+        u = self.uncalibrated(band)
+        if u:
+            L += [f"MODELS OUT OF CALIBRATION: {len(u)} (more data beyond {band:g} SD "
+                  "than the model announces; its bands and its P+ say less than "
+                  "they claim)"]
+            L += [f"  {ch}: {name} ({k} of {n})" for ch, name, k, n in u] + [""]
         for c in self.chapters:
             L += [c.tracking(band).table(), "", c.summary().table(), ""]
             decl = [(e.name, e.unit, e.source) for e in c.entries if e.unit or e.source]

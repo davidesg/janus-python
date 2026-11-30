@@ -64,7 +64,11 @@ deviation of its one-step forecast. A datum beyond two standard deviations is
 a SIGNAL, not a verdict on the model: say it, and ask what happened that month
 (a strike, a tax, a change in the statistic) before proposing to touch the
 model; if there is a cause, it is an intervention, and interventions are
-art's. The ERR are errors of true forecasts only if the run held the
+art's. MANY data beyond the band are another matter, and the table says it
+(OUT OF CALIBRATION): the standard deviation of the model is no longer that
+of its errors, so its bands and its P+ say less than they claim. That is a
+signal about the MODEL: it asks for a re-estimation on a recent window, or
+for the model to be looked at again. The ERR are errors of true forecasts only if the run held the
 estimation window and moved the origin (-estwin E -O g in the engines); with
 the parameters estimated on the whole sample they are residuals, and the
 table cannot tell: ask how the .out was written if you do not know.
