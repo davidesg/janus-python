@@ -16,7 +16,7 @@ from .tracking import Datum, Track, Tracking, track, track_history, tracking
 from .service import Chapter, Entry, Service, read_service
 from .summary import Summary, SummaryRow, YearEnd, p_plus, summary, summary_row
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"
 __all__ = ["MATERIAL", "Comparison", "Horizon", "NotComparable", "compare",
            "compare_several", "diebold_mariano", "table_several",
            "Evaluation", "Row", "read_evaluation", "read_values",

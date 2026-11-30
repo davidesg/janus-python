@@ -9,16 +9,114 @@ or in their Python ports) and janus reads what they write, puts it in one
 convention (fuf's: the error is observed minus forecast), compares and
 reports.
 
-Status: the beginning. What is here is function 1, two models compared by
-their out-of-sample errors:
+## Install
+
+```
+pip install .            # from a checkout: the library
+pip install ".[mcp]"     # and the MCP server, `janus`
+```
+
+(Not on PyPI yet; the name there will be `janus-tseries`.)
+
+Python 3.10 or later; no dependency but the standard library (`tomli` on
+3.10). The MCP server is registered like any other (`claude mcp add janus
+janus`).
+
+## What it reads
+
+| File | Written by | Read with |
+|---|---|---|
+| the `.out` with its `FORECAST REPORT` | fuf; drtran, drvarma and drvec with a forecast (`-f H`, `-forecast H`), from any origin (`-O g`) | `read_reports` |
+| the rolling-origin evaluation | drtran `-estwin E -f H -C FILE`; drvarma and drvec `-estwin E` (their `.recursive`) | `read_evaluation` |
+| the data of a series, one value per line | anyone | `read_values` |
+| the registry of a service (TOML) | the analyst | `read_service` |
+
+The files of the Python ports (fuf-py, drtran-py, drvarma, drvec-py) are read
+like those of the C programs.
+
+## One example, whole
+
+Two models of one series, the Spanish CPI, estimated on its first 216
+observations and rolled forward with the parameters held: is the second
+worth keeping over the first? (Here they are the same univariate model run by
+two engines, so the answer is known; the files are in `tests/data/engines`.)
+
+```
+drtran  IPC_ES.pre IPC_FR.pre -0 -estwin 216 -f 24 -C uni.csv
+drvarma IPC_ES.pre IPC_FR.pre IPC_DE.pre 0 0 -diagcov -forecast 24 -estwin 216 -o system
+```
 
 ```python
-from janus_tseries import compare, read_evaluation
+from janus_tseries import compare, read_evaluation, read_values
 
-a = read_evaluation("uni.csv", "CPI")        # drtran -C: the yardstick
-b = read_evaluation("system.recursive")      # drvarma or drvec
-print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
+a = read_evaluation("uni.csv", "IPC_ES")              # the yardstick
+b = read_evaluation("system.recursive")               # drvarma writes no outcomes:
+b = b.with_actuals("IPC_ES", read_values("IPC_ES.txt"))   # they come from the data
+print(compare(a, b, "IPC_ES", labels=("drtran", "drvarma"), balanced=True).table())
 ```
+
+```
+IPC_ES: drvarma against drtran, the yardstick. 24 origins in common.
+
+   h    n  n_eff   RMSE drtran  RMSE drvarma   ratio      DM       p  reading
+   1   24   24.0      0.507140      0.507140   1.000       -       -  same
+   2   24   12.0      0.796151      0.796151   1.000       -       -  same
+  ...
+
+No horizon tells drvarma from drtran (Diebold-Mariano at 0.05 and an RMSE at
+least 2 % apart): drvarma is not justified by its forecasts and drtran stands.
+```
+
+Then the service. Each month the engine forecasts from the new origin with
+the parameters of the estimation (`-estwin E -O -1`) and writes its `.out`;
+the registry says which series make the service:
+
+```toml
+name = "A service of two chapters"
+
+[[chapter]]
+title = "Prices"
+
+[[chapter.series]]
+out      = "IPC_ES_FR.out"      # relative to this file
+series   = "IPC_ES"             # when the .out carries several
+title    = "CPI, Spain"
+unit     = "2021 = 100"
+source   = "INE"
+comments = "S3/2020 -1.2"
+```
+
+```python
+from janus_tseries import read_service
+print(read_service("prices.toml").bulletin())
+```
+
+```
+A service of two chapters
+=========================
+Forecast origin: 12/2021
+
+SIGNALS: 1 last datum beyond 2 SD
+  Prices: CPI, Spain (+4.4 SD)
+
+TRACKING: Prices
+ERR: observed minus forecast, one step ahead; SD: of that forecast. * marks a last datum beyond 2 SD.
+
+SERIES          DATE       ERR        SD  ERR/SD     BEYOND 2 SD BEFORE IT
+--------------------------------------------------------------------------
+CPI, Spain   12/2021    1.1065    0.2503    4.42 *   2 of 6  9/2021 (+2.3)  10/2021 (+3.0)
+...
+SUMMARY: Prices
+...
+```
+
+The bulletin answers "what has just happened?" before "what will happen?":
+the signals first, then the tracking and the summary table of each chapter.
+The ERR of an observed line is a true forecast error only when the parameters
+come from before it (`-estwin E` with `-O g`); with the model estimated on
+the whole sample it is a residual.
+
+## The pieces
 
 * `read_evaluation` reads the rolling-origin evaluation of any of the three
   engines (drtran `-C`, drvec `.recursive`, drvarma `.recursive`) into one

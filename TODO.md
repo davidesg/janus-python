@@ -84,17 +84,24 @@ The reader is the reader of the economic press, not the specialist.
 
 ### Order
 
-1. First version of janus, run in on the ten series of SF_MEG.
+1. First version of janus, run in on the series of SF_MEG (done).
 2. HTML output and the archive by origin.
 3. The monthly cycle, run by hand and in private for two or three months.
 4. Open the site once it has some months of its own record to show.
 
-## First version (0.1.0)
+## First version (0.1.0): done, 30 Nov 2026
 
-- [ ] End to end on a real case: the ten series of SF_MEG (registry, bulletin
-      at two consecutive origins, the comparisons of models).
-- [ ] The tools called by an assistant through the MCP server (registered at
-      user scope on 30 Nov 2026), not only as functions.
-- [ ] The files of the Python ports read like those of the C engines.
-- [ ] CHANGELOG, a README for the user with one whole example, version 0.1.0.
-- [ ] A clean install on Python 3.10 to 3.12, with and without the `mcp` extra.
+- [x] End to end on a real case: eight of the ten national CPI series of
+      SF_MEG (registry, bulletin at two consecutive origins, each base model
+      against the airline).
+- [x] The tools called through the MCP server by a client that speaks the
+      protocol (all seven, and the refusals). Still to do by hand: one session
+      of an assistant that uses them with no script.
+- [x] The files of the Python ports read like those of the C engines
+      (`tests/data/ports`). drtran-python needs the version that writes fuf's
+      table in its `.out` (after 0.2.7).
+- [x] CHANGELOG, a README for the user with one whole example, version 0.1.0.
+- [x] A clean install of the wheel on Python 3.10 to 3.13, with and without
+      the `mcp` extra.
+
+Not published: no remote, no PyPI, until David says.
