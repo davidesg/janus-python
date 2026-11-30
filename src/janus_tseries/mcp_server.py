@@ -7,6 +7,7 @@ from __future__ import annotations
 from .compare import NotComparable, compare
 from .evaluation import read_evaluation
 from .report import read_reports
+from .service import read_service
 from .summary import summary
 from .tracking import BAND, tracking
 
@@ -60,6 +61,13 @@ art's. The ERR are errors of true forecasts only if the run held the
 estimation window and moved the origin (-estwin E -O g in the engines); with
 the parameters estimated on the whole sample they are residuals, and the
 table cannot tell: ask how the .out was written if you do not know.
+
+THE REGISTRY (service_bulletin). What makes a service is written once, in a
+TOML file: its chapters and, for each series, the engine's .out, its title,
+unit, source and comments (what the analyst declares about the forecast: the
+interventions, the assumptions). With it one call gives the bulletin of the
+origin: the signals first, then each chapter. If the series do not share one
+origin the bulletin says so: it is not one bulletin until they do.
 """
 
 
@@ -170,6 +178,23 @@ def tracking_table(outs: list[str], chapter: str = "",
     return "```\n" + k.table() + "\n```"
 
 
+def service_bulletin(registry: str, band: float = BAND) -> str:
+    """The bulletin of a service at its origin, from its registry.
+
+    registry: path of the TOML file of the service: its name and, by chapter,
+    each series with the engine's `out` (relative to the registry), `series`
+    (if the .out has several), `title`, `unit`, `source` and `comments`.
+
+    Returns the signals first (the last data beyond `band` standard
+    deviations) and then, chapter by chapter, the tracking table, the summary
+    table and what is declared of each series.
+    """
+    try:
+        return "```\n" + read_service(registry).bulletin(band) + "\n```"
+    except (OSError, ValueError) as e:
+        return f"NOT READ: {e}"
+
+
 def main() -> None:
     try:
         from mcp.server.fastmcp import FastMCP
@@ -182,6 +207,7 @@ def main() -> None:
     server.tool()(forecast_report)
     server.tool()(summary_table)
     server.tool()(tracking_table)
+    server.tool()(service_bulletin)
     server.run()
 
 

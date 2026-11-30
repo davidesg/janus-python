@@ -1,0 +1,25 @@
+name = "A service of two chapters"
+
+[[chapter]]
+title = "Prices"
+
+[[chapter.series]]
+out      = "../engines/drvarma_IPC_ES_FR_O240.out"
+series   = "IPC_ES"
+title    = "CPI, Spain"
+unit     = "2021 = 100"
+source   = "INE"
+comments = "S3/2020 -1.2"
+
+[[chapter.series]]
+out    = "../engines/drvarma_IPC_ES_FR_O240.out"
+series = "IPC_FR"
+source = "INSEE"
+
+[[chapter]]
+title = "Furs"
+
+[[chapter.series]]
+out   = "../fuf/MINK_m01_anual.out"
+title = "Mink skins"
+unit  = "skins"

@@ -44,9 +44,14 @@ print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
   one-step forecast, from the ERR of the same table, and marks those beyond
   two standard deviations (the lines of fuf's graph of errors).
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has four tools
-so far: `compare_forecasts`, `forecast_report`, which reads back the FORECAST
-REPORT of any engine's `.out`, `summary_table` and `tracking_table`.
+* `read_service` reads the registry of a service, a TOML file with its
+  chapters and, per series, the engine's `.out`, title, unit, source and
+  comments, and `Service.bulletin()` writes the bulletin of the origin: the
+  signals first, then the tracking and the summary of each chapter.
 
-Not yet, of function 2: the registry of the service (series, chapters, titles,
-units, sources) and the page of the report.
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has five tools:
+`compare_forecasts`, `forecast_report`, which reads back the FORECAST REPORT
+of any engine's `.out`, `summary_table`, `tracking_table` and
+`service_bulletin`.
+
+The page of each series is the engines' own (fuf's report); janus draws none.

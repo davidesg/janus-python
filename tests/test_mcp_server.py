@@ -52,3 +52,11 @@ def test_tracking_table():
     assert t.startswith("```\nTRACKING") and " 4.42 *" in t
     assert tracking_table(["nowhere.out"]).startswith("NOT READ")
     assert tracking_table([]).startswith("NOT READ")
+
+
+def test_service_bulletin():
+    from janus_tseries.mcp_server import service_bulletin
+    r = os.path.join(os.path.dirname(__file__), "data", "service", "prices.toml")
+    t = service_bulletin(r)
+    assert t.startswith("```\nA service of two chapters") and "SIGNALS: 1 last datum" in t
+    assert service_bulletin("nowhere.toml").startswith("NOT READ")
