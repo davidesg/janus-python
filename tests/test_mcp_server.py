@@ -1,0 +1,34 @@
+"""The tools of the server, called as functions (no `mcp` needed)."""
+import os
+
+from janus_tseries.mcp_server import compare_forecasts, forecast_report
+
+D = os.path.join(os.path.dirname(__file__), "data")
+
+
+def test_compare_forecasts_gives_the_table_and_the_verdict():
+    t = compare_forecasts(os.path.join(D, "fcomp", "airline_uni.csv"),
+                          os.path.join(D, "fcomp", "airline_wti.csv"), "CPI",
+                          label_yardstick="univariate", label_model="transfer")
+    assert "transfer against univariate" in t and "1.168" in t
+    assert "it is not kept" in t
+
+
+def test_compare_forecasts_across_engines():
+    t = compare_forecasts(os.path.join(D, "engines", "drtran_IPC_ES_uni.csv"),
+                          os.path.join(D, "engines", "drvarma_IPC3_diag.recursive"),
+                          "IPC_ES")
+    assert "24 origins in common" in t and "A stands" in t
+
+
+def test_what_cannot_be_compared_is_said_not_raised():
+    e = os.path.join(D, "engines", "drvec_mm_q1.recursive")
+    assert compare_forecasts(e, e, "mink", "muskrat").startswith("NOT COMPARABLE")
+    assert compare_forecasts("nowhere.csv", e, "mink").startswith("NOT READ")
+
+
+def test_forecast_report():
+    t = forecast_report(os.path.join(D, "engines", "drvec_mm_q1_O50.out"), "mink")
+    assert t.startswith("mink: origin 1899, 4 ahead") and "muskrat" not in t
+    assert "-0.4389" in t
+    assert forecast_report("nowhere.out").startswith("NOT READ")

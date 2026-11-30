@@ -33,4 +33,8 @@ print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
   yardstick if and only if it forecasts better out of sample. Levels are in
   the units of the files.
 
-Not yet: the SPS report (function 2) and the MCP server.
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has two tools so
+far: `compare_forecasts` and `forecast_report`, which reads back the FORECAST
+REPORT of any engine's `.out`.
+
+Not yet: the SPS report and the tracking (function 2).
