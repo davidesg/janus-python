@@ -40,10 +40,13 @@ print(compare(a, b, "CPI", labels=("univariate", "VARMA")).table())
   probability that this year ends above the last one
   (`Phi((forecast - last observed) / SD)`, in per cent, within 1..99).
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has three tools
+* `tracking` measures each datum against the standard deviation of its
+  one-step forecast, from the ERR of the same table, and marks those beyond
+  two standard deviations (the lines of fuf's graph of errors).
+
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has four tools
 so far: `compare_forecasts`, `forecast_report`, which reads back the FORECAST
-REPORT of any engine's `.out`, and `summary_table`.
+REPORT of any engine's `.out`, `summary_table` and `tracking_table`.
 
 Not yet, of function 2: the registry of the service (series, chapters, titles,
-units, sources), the tracking of each new datum against its one-step standard
-deviation, and the page of the report.
+units, sources) and the page of the report.

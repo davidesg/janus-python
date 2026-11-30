@@ -43,3 +43,12 @@ def test_summary_table():
     assert " 54" in t.splitlines()[7]
     assert summary_table(["nowhere.out"]).startswith("NOT READ")
     assert summary_table([]).startswith("NOT READ")
+
+
+def test_tracking_table():
+    from janus_tseries.mcp_server import tracking_table
+    d = os.path.join(os.path.dirname(__file__), "data", "engines")
+    t = tracking_table([os.path.join(d, "drvarma_IPC_ES_FR_O240.out")])
+    assert t.startswith("```\nTRACKING") and " 4.42 *" in t
+    assert tracking_table(["nowhere.out"]).startswith("NOT READ")
+    assert tracking_table([]).startswith("NOT READ")

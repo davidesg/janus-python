@@ -8,6 +8,7 @@ from .compare import NotComparable, compare
 from .evaluation import read_evaluation
 from .report import read_reports
 from .summary import summary
+from .tracking import BAND, tracking
 
 _INSTRUCTIONS = """\
 You are janus: forecasting and tracking across the ATSW suite (art/fue,
@@ -48,6 +49,17 @@ at the next two, with the standard deviation of each forecast, and P+, the
 probability that this year ends above the last one. A P+ near 50 says the
 forecast does not tell the two years apart; near 1 or 99, that it does. It is
 read from the FORECAST REPORT of each series (forecast_report shows it whole).
+
+TRACKING (tracking_table) comes before forecasting: "what has just happened?"
+before "what will happen?". Each new datum is measured against the standard
+deviation of its one-step forecast. A datum beyond two standard deviations is
+a SIGNAL, not a verdict on the model: say it, and ask what happened that month
+(a strike, a tax, a change in the statistic) before proposing to touch the
+model; if there is a cause, it is an intervention, and interventions are
+art's. The ERR are errors of true forecasts only if the run held the
+estimation window and moved the origin (-estwin E -O g in the engines); with
+the parameters estimated on the whole sample they are residuals, and the
+table cannot tell: ask how the .out was written if you do not know.
 """
 
 
@@ -133,6 +145,31 @@ def summary_table(outs: list[str], chapter: str = "",
     return "```\n" + summary(reps, chapter, titles, comments).table() + "\n```"
 
 
+def tracking_table(outs: list[str], chapter: str = "",
+                   titles: dict[str, str] | None = None, band: float = BAND) -> str:
+    """How abnormal is the last datum of each series, given its forecast?
+
+    outs: the .out of the engines with the FORECAST REPORT of each series (a
+    file with several series gives one line each). chapter, titles: as in
+    summary_table. band: the number of standard deviations beyond which a
+    datum is marked (2, where fuf draws the lines of its graph of errors).
+
+    Per series: the date of its last datum, its ERR (observed minus forecast,
+    one step ahead), the standard deviation of that forecast, their ratio, a
+    mark if it is beyond the band, and the data beyond it among those before.
+    """
+    reps = []
+    try:
+        for o in outs:
+            reps += read_reports(o)
+        if not reps:
+            return "NOT READ: no .out given"
+        k = tracking(reps, chapter, titles, band)
+    except (OSError, ValueError) as e:
+        return f"NOT READ: {e}"
+    return "```\n" + k.table() + "\n```"
+
+
 def main() -> None:
     try:
         from mcp.server.fastmcp import FastMCP
@@ -144,6 +181,7 @@ def main() -> None:
     server.tool()(compare_forecasts)
     server.tool()(forecast_report)
     server.tool()(summary_table)
+    server.tool()(tracking_table)
     server.run()
 
 
