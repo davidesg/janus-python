@@ -149,3 +149,24 @@ def test_several_models_side_by_side():
     assert t[-3:] == ["near: not told apart: not justified by its forecasts (60 origins).",
                       "good: forecasts better: it is kept (60 origins).",
                       "bad: forecasts worse: it is not kept (60 origins)."]
+
+
+def _named(name, source, actual=None):
+    return Evaluation([Row(name, o, h, actual, 1.0 + 0.1 * o + h)
+                       for o in range(10, 20) for h in (1, 2)], source)
+
+
+def test_another_series_is_not_taken_for_the_one_asked():
+    """One series in B under another name is another series, unless B is a
+    drtran CSV (which names none) or the analyst names B's."""
+    a, b = _named("FR_CPI", "drvarma", 5.0), _named("ES_CPI", "drvarma", 5.0)
+    with pytest.raises(NotComparable, match="carries only 'ES_CPI'"):
+        compare(a, b, "FR_CPI")
+    assert compare(a, b, "FR_CPI", "ES_CPI").origins == 10
+    assert compare(a, _named("Y", "drtran", 5.0), "FR_CPI").origins == 10
+
+
+def test_no_outcomes_at_all_asks_for_the_data():
+    a, b = _named("X", "drvarma"), _named("X", "drvarma")
+    with pytest.raises(NotComparable, match="give the file of the series"):
+        compare(a, b, "X")

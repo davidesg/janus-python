@@ -235,6 +235,12 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
                       b.series[0] if len(b.series) == 1 else "")
     if not sb:
         raise NotComparable(f"name the series of B: it carries {b.series}")
+    if not series_b and sb != sa and "drtran" not in (a.source, b.source):
+        # one series in B, under another name: only a drtran CSV, which names
+        # none, is taken on trust; otherwise it would be another series
+        raise NotComparable(
+            f"A is asked for {sa!r} and B carries only {sb!r}: if it is the "
+            "same series under another name, say so by naming B's")
     ra, rb = a.of(sa), b.of(sb)
     if not ra or not rb:
         raise NotComparable(f"no rows for {sa!r} in A or {sb!r} in B")
@@ -263,6 +269,10 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
             raise NotComparable("no origin has every horizon: nothing balanced")
     pairs = [p[:3] for p in pairs]
     if not pairs:
+        if all(r.actual is None for r in ra + rb):
+            raise NotComparable(
+                "neither file carries the observed values (drvarma writes "
+                "none): give the file of the series, one value per line")
         raise NotComparable("no (origin, horizon) in common with a known outcome")
     out = Comparison(series=sa, label_a=labels[0], label_b=labels[1],
                      origins=sum(1 for h, *_ in pairs if h == 1),
@@ -306,7 +316,8 @@ def table_several(cs: list[Comparison], alpha: float = 0.05,
         raise ValueError("nothing to tabulate")
     a = cs[0].label_a
     w = max([12] + [len(c.label_b) + 3 for c in cs])
-    L = [f"{cs[0].series}: {len(cs)} models against {a}, the yardstick. Ratio of "
+    L = [f"{cs[0].series}: {len(cs)} model{'s' if len(cs) != 1 else ''} against "
+         f"{a}, the yardstick. Ratio of "
          f"RMSE over {a}'s; + better, - worse (Diebold-Mariano at {alpha:g} and "
          f"at least {100 * material:g} % apart).", "",
          f"{'h':>4}{'RMSE ' + a:>{max(14, len(a) + 7)}}"
