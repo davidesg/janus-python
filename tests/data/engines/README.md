@@ -13,3 +13,11 @@ a5d28f3, built from source), as they come out:
 The `.pre` are in `engines/drvarma/tests/escalera/data` and the mink-muskrat
 data in `engines/drvec/datasets/mauricio`. The numbers the tests expect are
 the tables the engines print in their own `.out` for these runs.
+
+For the FORECAST REPORT, the whole `.out` of three runs with the origin moved
+(the directory of the `.pre` taken out of the lines that name them, nothing
+else touched):
+
+* `drtran_IPC_ES_FR_O240.out`: `drtran IPC_ES_ext.pre IPC_FR_ext.pre -0 -estwin 216 -O 240 -f 6`.
+* `drvarma_IPC_ES_FR_O240.out`: `drvarma IPC_ES_ext.pre IPC_FR_ext.pre 0 0 -diagcov -forecast 6 -estwin 216 -O 240`.
+* `drvec_mm_q1_O50.out`: `drvec mink_muskrat 2 1 1 -case 2 -f 4 -estwin 45 -O 50`.

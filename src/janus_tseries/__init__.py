@@ -10,7 +10,9 @@ The convention is fuf's: the error is OBSERVED minus FORECAST.
 """
 from .compare import Comparison, Horizon, NotComparable, compare, diebold_mariano
 from .evaluation import Evaluation, Row, read_evaluation
+from .report import ForecastReport, Line, read_reports
 
 __version__ = "0.0.1"
 __all__ = ["Comparison", "Horizon", "NotComparable", "compare", "diebold_mariano",
-           "Evaluation", "Row", "read_evaluation", "__version__"]
+           "Evaluation", "Row", "read_evaluation",
+           "ForecastReport", "Line", "read_reports", "__version__"]
