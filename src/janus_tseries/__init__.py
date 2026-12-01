@@ -9,23 +9,23 @@ and reports.
 The convention is fuf's: the error is OBSERVED minus FORECAST.
 """
 from .archive import (Archive, HorizonRecord, Outcome, Record, archive_reports,
-                      read_archive)
+                      keep_bulletin, read_archive)
 from .compare import (MATERIAL, Comparison, Horizon, NotComparable, compare,
                       compare_several, diebold_mariano, table_several)
 from .evaluation import Evaluation, Row, read_evaluation, read_values
 from .report import ForecastReport, Line, read_reports
 from .tracking import Datum, Track, Tracking, track, track_history, tracking
-from .service import Chapter, Entry, Service, read_service
+from .service import Archived, Chapter, Entry, Service, read_service
 from .summary import Summary, SummaryRow, YearEnd, p_plus, summary, summary_row
 
 __version__ = "0.1.0"
 __all__ = ["Archive", "HorizonRecord", "Outcome", "Record", "archive_reports",
-           "read_archive",
+           "keep_bulletin", "read_archive",
            "MATERIAL", "Comparison", "Horizon", "NotComparable", "compare",
            "compare_several", "diebold_mariano", "table_several",
            "Evaluation", "Row", "read_evaluation", "read_values",
            "ForecastReport", "Line", "read_reports",
            "Summary", "SummaryRow", "YearEnd", "p_plus", "summary", "summary_row",
            "Datum", "Track", "Tracking", "track", "track_history", "tracking",
-           "Chapter", "Entry", "Service", "read_service",
+           "Archived", "Chapter", "Entry", "Service", "read_service",
            "__version__"]

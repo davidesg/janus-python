@@ -159,10 +159,13 @@ the whole sample it is a residual.
   comments, and `Service.bulletin()` writes the bulletin of the origin: the
   signals first, then the tracking and the summary of each chapter.
 
-* `Service.archive()` puts the origin on record: the FORECAST REPORT of each
-  series as `ARCHIVE/SERIES/YYYY-PP.out`, as the engine wrote it, and the
-  bulletin when the series share the origin. Nothing on record is rewritten:
-  a report of an origin already kept that comes out different is refused.
+* `Service.archive()` puts the forecasts on record: the FORECAST REPORT of
+  each series as `ARCHIVE/SERIES/YYYY-PP.out`, as the engine wrote it. No
+  report on record is rewritten: one of an origin already kept that comes out
+  different is refused. It is called whenever a figure arrives.
+  `Service.at("5/2026")` puts the bulletin of a period together from the
+  archive: partial, and saying which series are still to come, until the last
+  one arrives; then `archive()` keeps it, once.
   `read_archive(...).record(series)` reads the record back: every archived
   forecast against the datum that came later (the observed line of a later
   report), by horizon: bias, RMSE against the standard deviation the model

@@ -86,11 +86,16 @@ origin the bulletin says so: it is not one bulletin until they do.
 THE ARCHIVE (archive_service, service_record). A service publishes its
 forecasts before the datum is known, and they are credible because they stay
 on record. archive_service keeps the FORECAST REPORT of every series under its
-origin, and the bulletin; what is on record is never rewritten: if the report
-of an origin already kept comes out different, the tool refuses, and it is
-right to (data revised or a model changed are the forecast of a later origin;
-do not look for a way round). Archive each origin when its bulletin is issued,
-before the next datum. service_record reads the record back: every archived
+origin; what is on record is never rewritten: if the report of an origin
+already kept comes out different, the tool refuses, and it is right to (data
+revised or a model changed are the forecast of a later origin; do not look for
+a way round). The figures of a period arrive on different days: call
+archive_service whenever one arrives, before the next datum of that series.
+The bulletin of a PERIOD is put together from the archive (service_bulletin
+with `period`): PARTIAL while some series have no figure of that period, and
+it lists them; it goes on record by itself in the call that brings the last
+one. A partial bulletin is a legitimate reading of what has arrived; say that
+it is partial. service_record reads the record back: every archived
 forecast against the datum that came later, by horizon. Read RMSE/SD first: 1
 is a model as wrong as it says; well above 1, bands and P+ that claim more
 than they deliver. A BIAS of one sign at every horizon is a level the model
@@ -251,47 +256,61 @@ def tracking_table(outs: list[str], chapter: str = "",
     return "```\n" + k.table() + "\n```"
 
 
-def service_bulletin(registry: str, band: float = BAND) -> str:
-    """The bulletin of a service at its origin, from its registry.
+def service_bulletin(registry: str, band: float = BAND, period: str = "",
+                     archive: str = "") -> str:
+    """The bulletin of a service, from its registry.
 
     registry: path of the TOML file of the service: its name and, by chapter,
     each series with the engine's `out` (relative to the registry), `series`
     (if the .out has several), `title`, `unit`, `source` and `comments`.
+    period: a date ("5/2026"). Then the bulletin of that period is put
+    together from the archive (`archive`, or the one the registry names): each
+    series with its report from that origin, as on record. If some series
+    have no figure of that period yet, the bulletin is PARTIAL and lists them.
+    Without period: from the .out files as they are now.
 
     Returns the signals first (the last data beyond `band` standard
     deviations) and then, chapter by chapter, the tracking table, the summary
     table and what is declared of each series.
     """
     try:
-        return "```\n" + read_service(registry).bulletin(band) + "\n```"
+        svc = read_service(registry)
+        if period:
+            svc = svc.at(period, archive)
+            if not svc.chapters:
+                return (f"NOT READ: no series of the service has a report from "
+                        f"{period} on record")
+        return "```\n" + svc.bulletin(band) + "\n```"
     except (OSError, ValueError) as e:
         return f"NOT READ: {e}"
 
 
 def archive_service(registry: str, archive: str = "", band: float = BAND) -> str:
-    """Put the service's forecasts of this origin on record.
+    """Put the service's forecasts on record. Call it whenever a figure arrives.
 
     registry: the TOML file of the service. archive: the folder of the
     archive; when empty, the one the registry names (`archive = "FOLDER"` at
     its top, relative to it).
 
-    Keeps the FORECAST REPORT of each series as ARCHIVE/SERIES/YYYY-PP.out
-    and, when the series share the origin, the bulletin as
-    ARCHIVE/bulletins/YYYY-PP.txt. Nothing on record is rewritten: a report
-    already kept and identical is left; one that differs stops the call
-    before anything is written.
+    Keeps the FORECAST REPORT of each series as ARCHIVE/SERIES/YYYY-PP.out.
+    No report on record is rewritten: one already kept and identical is left;
+    one that differs stops the call before anything is written. The bulletin
+    of a period is put together from the archive and kept as
+    ARCHIVE/bulletins/YYYY-PP.txt in the call that brings its last series;
+    until then it is partial and is not kept (service_bulletin with `period`
+    shows it).
     """
     try:
         svc = read_service(registry)
         done = svc.archive(archive, band)
     except (OSError, ValueError) as e:
         return f"NOT ARCHIVED: {e}"
-    new = sum(n for _, _, n in done)
-    L = [f"{new} on record now, {len(done) - new} already there "
+    new = sum(n for _, _, n in done.series)
+    L = [f"{new} on record now, {len(done.series) - new} already there "
          f"({archive or svc.archive_root})."]
-    L += [f"  {s} from {o}: {'new' if n else 'already on record'}" for s, o, n in done]
-    if len(svc.origins()) > 1:
-        L.append("The bulletin was NOT kept: the series do not share one origin.")
+    L += [f"  {s} from {o}: {'new' if n else 'already on record'}"
+          for s, o, n in done.series]
+    L += [f"Bulletin of {p}: {state}" for p, state in done.bulletins]
     return "\n".join(L)
 
 

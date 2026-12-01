@@ -89,33 +89,86 @@ def test_what_an_archive_cannot_be(tmp_path):
         read_archive(str(tmp_path))
 
 
-def _registry(tmp_path, g, archive="archive = 'kept'\n"):
+def _registry(tmp_path, g, wti=None, archive="archive = 'kept'\n"):
+    """A service of two series: IPC_ES from the origin g, WTI from `wti`."""
     p = tmp_path / "s.toml"
-    out = os.path.join(D, f"pt{g}.out")
+    es = os.path.join(D, f"pt{g}.out")
+    oil = os.path.join(D, f"pt{g if wti is None else wti}.out")
     p.write_text(f"name = 'Prices'\n{archive}[[chapter]]\ntitle = 'P'\n"
-                 f"[[chapter.series]]\nout = '{out}'\nseries = 'IPC_ES'\n"
-                 f"[[chapter.series]]\nout = '{out}'\nseries = 'WTI'\n")
+                 f"[[chapter.series]]\nout = '{es}'\nseries = 'IPC_ES'\n"
+                 f"[[chapter]]\ntitle = 'Oil'\n"
+                 f"[[chapter.series]]\nout = '{oil}'\nseries = 'WTI'\ntitle = 'Crude'\n")
     return str(p)
 
 
 def test_a_service_archives_its_origin_and_its_bulletin(tmp_path):
     for g in (200, 201, 202):
         svc = read_service(_registry(tmp_path, g))
-        assert [n for _, _, n in svc.archive()] == [True, True]
+        done = svc.archive()
+        assert [n for _, _, n in done.series] == [True, True]
+        assert [state for _, state in done.bulletins] == ["kept"]
     kept = tmp_path / "kept"
     assert sorted(os.listdir(kept)) == ["IPC_ES", "WTI", "bulletins"]
-    assert (kept / "bulletins" / "2018-11.txt").read_text() == svc.bulletin() + "\n"
+    at = svc.at("11/2018")
+    assert at.complete and at.period == "11/2018"
+    assert (kept / "bulletins" / "2018-11.txt").read_text() == at.bulletin() + "\n"
+    assert at.bulletin().splitlines()[2:4] == ["Forecast origin: 11/2018", ""]
     assert read_archive(str(kept)).record("WTI").horizons()[0].n == 2
     with pytest.raises(ValueError, match="no archive"):
         read_service(_registry(tmp_path, 200, archive="")).archive()
+
+
+def test_the_figures_of_a_period_arrive_on_different_days(tmp_path):
+    def arrive(g, wti):
+        return read_service(_registry(tmp_path, g, wti)).archive().bulletins
+    assert arrive(200, 200) == [("9/2018", "kept")]
+    # the CPI of October arrives; oil has not
+    assert arrive(201, 200) == [("9/2018", "already on record"),
+                                ("10/2018", "partial: 1 of 2 series")]
+    # and the CPI of November arrives BEFORE the oil of October
+    assert arrive(202, 200) == [("9/2018", "already on record"),
+                                ("11/2018", "partial: 1 of 2 series")]
+    assert not (tmp_path / "kept" / "bulletins" / "2018-10.txt").exists()
+    svc = read_service(_registry(tmp_path, 202, 200))
+    part = svc.at("10/2018")
+    assert not part.complete and part.missing == [("Oil", "Crude", "9/2018")]
+    b = part.bulletin().splitlines()
+    assert b[2:5] == ["Forecast origin: 10/2018",
+                      "PARTIAL: 1 of 2 series have their figure of 10/2018. "
+                      "Still to come:",
+                      "  Oil: Crude (on record up to 9/2018)"]
+    assert "TRACKING: P" in b and "TRACKING: Oil" not in b
+    # the oil of October arrives: its bulletin closes, though the CPI is ahead
+    assert arrive(202, 201) == [("10/2018", "kept"),
+                                ("11/2018", "partial: 1 of 2 series")]
+    whole = (tmp_path / "kept" / "bulletins" / "2018-10.txt").read_text()
+    assert "PARTIAL" not in whole and "TRACKING: Oil" in whole
+    # the bulletin of a period is the one issued first
+    (tmp_path / "kept" / "bulletins" / "2018-10.txt").write_text("as issued\n")
+    assert arrive(202, 201)[0] == ("10/2018", "already on record")
+    assert (tmp_path / "kept" / "bulletins" / "2018-10.txt").read_text() == "as issued\n"
+    # a period with nothing on record
+    none = svc.at("1/2030")
+    assert none.chapters == [] and len(none.missing) == 2
+    with pytest.raises(ValueError):
+        svc.at("soon")
 
 
 def test_the_tools(tmp_path):
     out = M.archive_service(_registry(tmp_path, 200))
     assert out.splitlines()[0].startswith("2 on record now, 0 already there")
     assert "IPC_ES from 9/2018: new" in out
-    assert "already on record" in M.archive_service(_registry(tmp_path, 200))
-    M.archive_service(_registry(tmp_path, 201))
+    assert out.splitlines()[-1] == "Bulletin of 9/2018: kept"
+    again = M.archive_service(_registry(tmp_path, 200))
+    assert "already on record" in again
+    assert again.splitlines()[-1] == "Bulletin of 9/2018: already on record"
+    out = M.archive_service(_registry(tmp_path, 201, 200))
+    assert out.splitlines()[-1] == "Bulletin of 10/2018: partial: 1 of 2 series"
+    reg = _registry(tmp_path, 201, 200)
+    assert "PARTIAL: 1 of 2 series" in M.service_bulletin(reg, period="10/2018")
+    assert "PARTIAL" not in M.service_bulletin(reg, period="9/2018")
+    assert "do NOT share one origin" in M.service_bulletin(reg)
+    assert M.service_bulletin(reg, period="1/2030").startswith("NOT READ: no series")
     kept = str(tmp_path / "kept")
     both = M.service_record(kept)
     assert both.count("RECORD OF THE SERVICE") == 2

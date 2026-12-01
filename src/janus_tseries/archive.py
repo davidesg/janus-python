@@ -9,7 +9,11 @@ wrote it, and never rewrites one:
     ARCHIVE/
         IPC_ES/2026-09.out      the report of IPC_ES from the origin 9/2026
         IPC_ES/2026-10.out
-        bulletins/2026-10.txt   the bulletin, when the series share the origin
+        bulletins/2026-10.txt   the bulletin of 10/2026, once it is complete
+
+The figures of a period do not arrive together. Each report is kept when it
+arrives; the bulletin of a period is put together FROM the archive and is on
+record once every series of the service has its report of that period.
 
 The record is read back from it: each archived forecast against the datum
 that came later, which is the observed line of a later report of the same
@@ -51,15 +55,13 @@ def _path(root: str, rep: ForecastReport) -> str:
     return os.path.join(root, rep.series, _stem(rep.origin) + ".out")
 
 
-def archive_reports(root: str, reports: list[ForecastReport],
-                    bulletin: str = "") -> list[tuple[str, str, bool]]:
+def archive_reports(root: str, reports: list[ForecastReport]) -> list[tuple[str, str, bool]]:
     """Keep each report under its series and origin; never rewrite one.
 
     A report already on record and identical is left as it is. One on record
     that DIFFERS stops everything before anything is written: the forecast
     made from that origin was published, and a revision of the data or of the
-    model does not replace it. bulletin: its text, kept under the origin when
-    the reports share one. Returns (series, origin, new) for each report.
+    model does not replace it. Returns (series, origin, new) for each report.
     """
     todo: list[tuple[str, str]] = []
     out: list[tuple[str, str, bool]] = []
@@ -72,12 +74,6 @@ def archive_reports(root: str, reports: list[ForecastReport],
         if new and (p, r.text) not in todo:
             todo.append((p, r.text))
         out.append((r.series, r.origin.strip(), new))
-    origins = {r.origin.strip() for r in reports}
-    if bulletin and len(origins) == 1:
-        p = os.path.join(root, "bulletins", _stem(origins.pop()) + ".txt")
-        text = bulletin.rstrip() + "\n"
-        if _fresh(p, text, clash):
-            todo.append((p, text))
     if clash:
         raise ValueError("already on record and different: " + ", ".join(clash)
                          + ". What was published from an origin is not rewritten; "
@@ -88,6 +84,18 @@ def archive_reports(root: str, reports: list[ForecastReport],
         with open(p, "x", encoding="utf-8") as fh:
             fh.write(text)
     return out
+
+
+def keep_bulletin(root: str, period: str, text: str) -> bool:
+    """Keep the bulletin of a period, unless one is on record already: the
+    bulletin of a period is the one issued first. True when it is kept now."""
+    p = os.path.join(root, "bulletins", _stem(period) + ".txt")
+    if os.path.exists(p):
+        return False
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "x", encoding="utf-8") as fh:
+        fh.write(text.rstrip() + "\n")
+    return True
 
 
 def _fresh(path: str, text: str, clash: list[str]) -> bool:
@@ -173,6 +181,13 @@ class Record:
 class Archive:
     root: str
     reports: dict[str, list[ForecastReport]] = field(default_factory=dict)
+
+    def at(self, series: str, period: str) -> ForecastReport | None:
+        """The report of `series` from the origin `period`, if on record."""
+        for r in self.reports.get(series, []):
+            if _key(r.origin) == _key(period):
+                return r
+        return None
 
     def record(self, series: str, band: float = BAND) -> Record:
         """Every archived forecast of `series` against the datum that came."""

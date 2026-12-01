@@ -29,9 +29,9 @@ per chapter, the tracking of the last datum and the summary table.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from .archive import archive_reports
+from .archive import _key, archive_reports, keep_bulletin, read_archive
 from .report import ForecastReport, read_reports
 from .summary import Summary, summary_row
 from .tracking import BAND, Tracking, track
@@ -72,25 +72,84 @@ class Chapter:
 
 
 @dataclass
+class Archived:
+    """What a call to `Service.archive` did."""
+    series: list[tuple[str, str, bool]]     # (series, origin, new)
+    bulletins: list[tuple[str, str]]        # (period, "kept" | "already on
+                                            # record" | "partial: N of M series")
+
+
+@dataclass
 class Service:
     name: str
     chapters: list[Chapter] = field(default_factory=list)
     path: str = ""
     archive_root: str = ""
+    period: str = ""            # set when put together from the archive
+    missing: list[tuple[str, str, str]] = field(default_factory=list)
 
-    def archive(self, root: str = "", band: float = BAND) -> list[tuple[str, str, bool]]:
-        """Put the report of every series, and the bulletin, on record.
-
-        root: the folder of the archive; the registry's `archive` when empty.
-        Nothing on record is rewritten (see `archive_reports`). Returns
-        (series, origin, new) for each series.
-        """
+    def _root(self, root: str) -> str:
         root = root or self.archive_root
         if not root:
             raise ValueError("no archive: give its folder, or write `archive = "
                              "\"FOLDER\"` at the top of the registry")
-        return archive_reports(root, [e.report for c in self.chapters
-                                      for e in c.entries], self.bulletin(band))
+        return root
+
+    @property
+    def complete(self) -> bool:
+        return not self.missing
+
+    def at(self, period: str, root: str = "") -> "Service":
+        """The service at one period, put together from the archive.
+
+        Each series with its report from the origin `period` ("5/2026"), as
+        on record. Those without one are left out and listed in `missing`:
+        (chapter, series, the last origin on record or ""). The figures of a
+        period arrive on different days: until the last one does, this is a
+        partial bulletin, and it says so.
+        """
+        arc = read_archive(self._root(root))
+        _key(period)                                # a date, or it raises
+        svc = Service(self.name, path=self.path, archive_root=self.archive_root,
+                      period=period.strip())
+        for c in self.chapters:
+            ch = Chapter(c.title)
+            for e in c.entries:
+                r = arc.at(e.series, period)
+                if r is None:
+                    on = arc.reports.get(e.series, [])
+                    svc.missing.append((c.title, e.name,
+                                        on[-1].origin.strip() if on else ""))
+                else:
+                    ch.entries.append(replace(e, report=r))
+            if ch.entries:
+                svc.chapters.append(ch)
+        return svc
+
+    def archive(self, root: str = "", band: float = BAND) -> "Archived":
+        """Put the report of every series on record, and the bulletin of each
+        period that is complete with them.
+
+        root: the folder of the archive; the registry's `archive` when empty.
+        No report on record is rewritten (see `archive_reports`). Call it
+        whenever a figure arrives: the reports already kept are left, and the
+        bulletin of a period is kept in the call that brings its last series.
+        """
+        root = self._root(root)
+        done = archive_reports(root, [e.report for c in self.chapters
+                                      for e in c.entries])
+        total = sum(len(c.entries) for c in self.chapters)
+        bulletins = []
+        for period in sorted({o for _, o, _ in done}, key=_key):
+            at = self.at(period, root)
+            if not at.complete:
+                state = f"partial: {total - len(at.missing)} of {total} series"
+            elif keep_bulletin(root, period, at.bulletin(band)):
+                state = "kept"
+            else:
+                state = "already on record"
+            bulletins.append((period, state))
+        return Archived(done, bulletins)
 
     def origins(self) -> list[str]:
         """The forecast origins of its series, each once, in order of appearance."""
@@ -116,9 +175,21 @@ class Service:
     def bulletin(self, band: float = BAND) -> str:
         """The bulletin of the origin: signals first, then chapter by chapter."""
         o = self.origins()
-        L = [self.name, "=" * len(self.name),
-             "Forecast origin: " + (o[0] if len(o) == 1 else ", ".join(o)
-                                    + "  (the series do NOT share one origin)"), ""]
+        L = [self.name, "=" * len(self.name)]
+        if self.period:
+            n = sum(len(c.entries) for c in self.chapters)
+            L += [f"Forecast origin: {self.period}"]
+            if self.missing:
+                L += [f"PARTIAL: {n} of {n + len(self.missing)} series have their "
+                      f"figure of {self.period}. Still to come:"]
+                L += [f"  {ch}: {name} (" + (f"on record up to {last}" if last
+                                             else "nothing on record") + ")"
+                      for ch, name, last in self.missing]
+            L += [""]
+        else:
+            L += ["Forecast origin: " + (o[0] if len(o) == 1 else ", ".join(o)
+                                         + "  (the series do NOT share one origin)"),
+                  ""]
         s = self.signals(band)
         L += [f"SIGNALS: {len(s)} last datum beyond {band:g} SD" if len(s) == 1
               else f"SIGNALS: {len(s)} last data beyond {band:g} SD"]

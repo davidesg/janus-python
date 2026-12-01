@@ -39,9 +39,7 @@ The reader is the reader of the economic press, not the specialist.
 - [x] **The archive.** Every report kept with its origin and never
       rewritten (`Service.archive`, tool `archive_service`): it is what makes
       the forecasts credible (they are on record before the datum is known)
-      and what the evaluation of the service is made from. The bulletin is
-      kept only when the series share the origin (see "Forecast origin
-      shared").
+      and what the evaluation of the service is made from.
 - [x] **The record of the service's own errors**, read from the archive
       (`Archive.record`, tool `service_record`): by series and horizon, bias,
       RMSE against the announced standard deviation, and how often the datum
@@ -53,10 +51,13 @@ The reader is the reader of the economic press, not the specialist.
       deviation under independence. Needs the weights.
 - [ ] **Comments from the model.** The interventions of each series read from
       its `.pre` ("S9/89 -17.8"), instead of typed into the registry.
-- [ ] **Forecast origin shared.** National institutes publish on different
-      days: decide what one bulletin is when the series do not share an origin
-      (today the bulletin only says so, and the archive does not keep it:
-      in SF_MEG the series never share one).
+- [x] **Forecast origin shared.** National institutes publish on different
+      days. The bulletin is of a reference period and is put together from
+      the archive (`Service.at`): partial while figures are missing, on
+      record when the last arrives (David, 1 Dec 2026). Left out of the
+      first version: numbered partial editions kept on record, the bulletin
+      of the day of the datum, and services that mix frequencies (a
+      quarterly series never has the origin of a month).
 - [ ] The one-line report of random walks, the annual macro table, the mark of
       a provisional datum. Out of scope until the rest runs.
 
