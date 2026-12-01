@@ -59,3 +59,44 @@ OUT = os.path.join(os.path.dirname(__file__), "data", "engines",
 def test_what_a_registry_cannot_be(tmp_path, text, says):
     with pytest.raises(ValueError, match=says):
         read_service(_write(tmp_path, text))
+
+
+def test_the_bulletin_as_a_page(tmp_path):
+    s = read_service(os.path.join(D, "prices.toml"))
+    h = s.html()
+    assert h.startswith("<!DOCTYPE html>") and "<script" not in h
+    assert "http" not in h                                  # nothing fetched
+    assert "<h1>A service of two chapters</h1>" in h
+    assert "Signals: 1 last datum beyond 2 SD" in h
+    assert '<a href="#s0-IPC_ES">CPI, Spain</a> (+4.4 SD)' in h
+    assert h.count("<tr class=signal>") == 1                # the row of the signal
+    assert h.index("Signals:") < h.index("<h2>Prices</h2>") < h.index("<h2>Furs</h2>")
+    # every figure of the text bulletin's tables is on the page
+    rows = [l for l in s.bulletin().splitlines() if l.startswith("CPI, Spain ")]
+    assert len(rows) == 3                       # tracking, summary, declaration
+    for x in rows[0].split()[3:6] + rows[1].split()[3:5]:
+        assert x.strip("()") in h
+    # each series opens onto its report, as the engine wrote it
+    assert '<details id="s0-IPC_FR">' in h and "VARIABLE NAME: IPC_FR" in h
+    assert 'class="fc"' in h and 'href="keys.html"' in h
+    index, keys = s.write_html(str(tmp_path / "site"))
+    assert os.path.basename(index) == "index.html"
+    assert open(index).read() == s.html(folder=str(tmp_path / "site"))
+    k = open(keys).read()
+    for word in ("ERR", "P+", "Shading", "Signal"):
+        assert word in k
+    assert "<a " not in k                   # one page of keys for every bulletin
+
+
+def test_the_page_links_to_the_page_of_the_engine(tmp_path):
+    out = os.path.join(os.path.dirname(__file__), "data", "fuf", "MINK_m01_anual.out")
+    p = _write(tmp_path, "name = 'a < b'\n[[chapter]]\ntitle = 'P & Q'\n"
+               f"[[chapter.series]]\nout = '{out}'\npage = 'pages/MINK.png'\n"
+               f"[[chapter.series]]\nout = '{out}'\ntitle = 'again'\n"
+               "page = 'https://example.org/MINK.html'\n")
+    s = read_service(p)
+    h = s.html(folder=str(tmp_path / "site"))
+    assert "<h1>a &lt; b</h1>" in h and "<h2>P &amp; Q</h2>" in h     # escaped
+    assert 'href="../pages/MINK.png"' in h                 # relative to the folder
+    assert 'href="pages/MINK.png"' in s.html()             # ... or to the registry
+    assert 'href="https://example.org/MINK.html"' in h

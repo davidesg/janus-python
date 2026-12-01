@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+**The bulletin as a page.**
+- `Service.html()` and `Service.write_html(folder)` (module `page`, tool
+  `bulletin_page`): the bulletin as one page of HTML that stands alone (no
+  script, nothing fetched). Signals first, then each chapter with its
+  tracking (the row of a signal marked) and its summary table (forecasts
+  shaded); each series opens onto its FORECAST REPORT as the engine wrote
+  it. With a period, the page is `YYYY-PP.html`, partial or complete, from
+  the archive.
+- `keys.html`, written next to it: what date, level, variation, SD, ERR,
+  ERR/SD, signal, shading and P+ mean, for a reader who is not a specialist.
+- The registry takes `page` per series: where the page the engine drew for
+  it is (a file relative to the registry, or a URL). The bulletin links to
+  it; janus draws none.
+
 **The archive and the record of the service.**
 - `archive_reports` and `Service.archive()`: the FORECAST REPORT of every
   series kept under its origin (`ARCHIVE/SERIES/YYYY-PP.out`), as the engine

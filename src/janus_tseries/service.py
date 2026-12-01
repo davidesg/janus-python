@@ -18,19 +18,23 @@ that heading blank; the registry holds it. A TOML file:
     unit     = "2021 = 100"
     source   = "INE"
     comments = "S3/2020 -1.2"
+    page     = "prices/IPC_ES.png"    # the page the engine drew, if any: a
+                                      # file relative to this one, or a URL
 
 and, at the top, optionally where the service keeps its record:
 
     archive = "archive"               # a folder, relative to this file
 
 janus reads the FORECAST REPORT of each and writes the bulletin of the origin:
-per chapter, the tracking of the last datum and the summary table.
+per chapter, the tracking of the last datum and the summary table. As text
+(`Service.bulletin`) or as a page of HTML (`Service.html`, `Service.write_html`).
 """
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field, replace
 
+from . import page as _page
 from .archive import _key, archive_reports, keep_bulletin, read_archive
 from .report import ForecastReport, read_reports
 from .summary import Summary, summary_row
@@ -50,6 +54,7 @@ class Entry:
     unit: str = ""
     source: str = ""
     comments: str = ""
+    page: str = ""
     report: ForecastReport | None = None
 
     @property
@@ -209,6 +214,16 @@ class Service:
         return "\n".join(L).rstrip()
 
 
+    def html(self, band: float = BAND, folder: str = "") -> str:
+        """The same bulletin as one page of HTML (see `page.bulletin`)."""
+        return _page.bulletin(self, band, folder)
+
+    def write_html(self, folder: str, band: float = BAND,
+                   name: str = "") -> tuple[str, str]:
+        """Write the bulletin and the page of keys in `folder`; their paths."""
+        return _page.write(self, folder, band, name)
+
+
 def read_service(path: str) -> Service:
     """A service from its registry, with the FORECAST REPORT of every series."""
     with open(path, "rb") as fh:
@@ -225,7 +240,7 @@ def read_service(path: str) -> Service:
         for s in c.get("series", []):
             if "out" not in s:
                 raise ValueError(f"{path}: a series of {ch.title!r} without its `out`")
-            known = {"out", "series", "title", "unit", "source", "comments"}
+            known = {"out", "series", "title", "unit", "source", "comments", "page"}
             if set(s) - known:
                 raise ValueError(f"{path}: {sorted(set(s) - known)} is not a key of "
                                  f"a series (they are {sorted(known)})")

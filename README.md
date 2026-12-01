@@ -171,10 +171,19 @@ the whole sample it is a residual.
   report), by horizon: bias, RMSE against the standard deviation the model
   announced, and the errors beyond the band against those it announces.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has nine tools:
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has ten tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back
 the FORECAST REPORT of any engine's `.out`, `summary_table`,
-`tracking_table`, `tracking_history`, `service_bulletin`, `archive_service`
+`tracking_table`, `tracking_history`, `service_bulletin`, `bulletin_page`,
+`archive_service`
 and `service_record`.
 
+The bulletin is also a page of HTML (`Service.html`, `Service.write_html`,
+tool `bulletin_page`): one file that stands alone, signals first, then each
+chapter with its tracking and its summary table (forecasts shaded), and each
+series opening onto its FORECAST REPORT as the engine wrote it. Next to it,
+`keys.html`: what each column means, for a reader who is not a specialist.
+
 The page of each series is the engines' own (fuf's report); janus draws none.
+The registry says where it is (`page = "pages/IPC_ES.png"`, a file relative
+to the registry, or a URL) and the bulletin links to it.

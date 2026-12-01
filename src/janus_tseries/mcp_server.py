@@ -82,6 +82,10 @@ unit, source and comments (what the analyst declares about the forecast: the
 interventions, the assumptions). With it one call gives the bulletin of the
 origin: the signals first, then each chapter. If the series do not share one
 origin the bulletin says so: it is not one bulletin until they do.
+bulletin_page writes the same bulletin as a page of HTML for the reader, and
+next to it a page of keys (what ERR, SD, P+ and the shading mean). The
+registry may give, per series, `page`: where the page the engine drew for it
+is; the bulletin links to it. janus draws no page of a series.
 
 THE ARCHIVE (archive_service, service_record). A service publishes its
 forecasts before the datum is known, and they are credible because they stay
@@ -285,6 +289,44 @@ def service_bulletin(registry: str, band: float = BAND, period: str = "",
         return f"NOT READ: {e}"
 
 
+def bulletin_page(registry: str, folder: str, band: float = BAND,
+                  period: str = "", archive: str = "") -> str:
+    """Write the bulletin of a service as a page of HTML, with its page of keys.
+
+    registry, band, period, archive: as in service_bulletin (with `period`,
+    the bulletin of that period put together from the archive; partial if
+    some series have no figure of it yet). folder: where the pages are
+    written; it is created if missing.
+
+    Writes FOLDER/index.html (FOLDER/YYYY-PP.html with `period`) and
+    FOLDER/keys.html, what each column means for a reader who is not a
+    specialist. The page stands alone (no script, nothing fetched): signals
+    first, then each chapter with its tracking and its summary table; each
+    series opens onto its FORECAST REPORT as the engine wrote it, and links
+    to the page the engine drew for it when the registry gives it (`page`, a
+    file relative to the registry or a URL). A page already there is
+    replaced: the record of the service is the archive, not these pages.
+    """
+    try:
+        svc = read_service(registry)
+        if period:
+            svc = svc.at(period, archive)
+            if not svc.chapters:
+                return (f"NOT WRITTEN: no series of the service has a report "
+                        f"from {period} on record")
+        index, keys = svc.write_html(folder, band)
+    except (OSError, ValueError) as e:
+        return f"NOT WRITTEN: {e}"
+    n = sum(len(c.entries) for c in svc.chapters)
+    k = len(svc.signals(band))
+    L = [f"Bulletin: {index}", f"Keys: {keys}",
+         f"{n} series, {k} signal{'' if k == 1 else 's'}."]
+    if svc.missing:
+        L.append(f"PARTIAL: {len(svc.missing)} series have no figure of "
+                 f"{svc.period} yet.")
+    return "\n".join(L)
+
+
 def archive_service(registry: str, archive: str = "", band: float = BAND) -> str:
     """Put the service's forecasts on record. Call it whenever a figure arrives.
 
@@ -377,6 +419,7 @@ def main() -> None:
     server.tool()(tracking_table)
     server.tool()(tracking_history)
     server.tool()(service_bulletin)
+    server.tool()(bulletin_page)
     server.tool()(archive_service)
     server.tool()(service_record)
     server.run()

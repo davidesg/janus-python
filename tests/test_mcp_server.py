@@ -94,3 +94,14 @@ def test_tracking_history():
     assert L[1] == "TRACKING HISTORY: IPC_ES" and "(SD 0.2503)" in L[2]
     assert [l.split()[0] for l in L[5:9]] == ["2020", "2021", "2022", "2023"]
     assert tracking_history("nowhere", "nowhere", "X", 2002).startswith("NOT READ")
+
+
+def test_bulletin_page(tmp_path):
+    from janus_tseries.mcp_server import bulletin_page
+    t = bulletin_page(os.path.join(D, "service", "prices.toml"), str(tmp_path / "w"))
+    assert t.splitlines()[0] == f"Bulletin: {tmp_path / 'w' / 'index.html'}"
+    assert "3 series, 1 signal." in t
+    assert (tmp_path / "w" / "keys.html").exists()
+    assert bulletin_page("nowhere.toml", str(tmp_path)).startswith("NOT WRITTEN")
+    assert bulletin_page(os.path.join(D, "service", "prices.toml"), str(tmp_path),
+                         period="5/2026").startswith("NOT WRITTEN: no archive")

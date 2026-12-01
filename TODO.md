@@ -32,10 +32,13 @@ The reader is the reader of the economic press, not the specialist.
 
 ### What is missing, in janus
 
-- [ ] **HTML output.** The bulletin as a page: signals first, then each chapter
-      with its tracking and its summary table, each series linked to the page
-      fuf writes for it. Plus a page of keys for the reader (date, level, SD,
-      variation, ERR, shading, P+).
+- [x] **HTML output.** The bulletin as a page (`Service.write_html`, tool
+      `bulletin_page`): signals first, then each chapter with its tracking
+      and its summary table, each series opening onto its FORECAST REPORT
+      and linked to the page the engine drew for it (`page` in the
+      registry). Plus a page of keys for the reader. Missing: an index of
+      the bulletins of a folder, and the pages kept in the archive with the
+      text (today the record is the text; a page is written again at will).
 - [x] **The archive.** Every report kept with its origin and never
       rewritten (`Service.archive`, tool `archive_service`): it is what makes
       the forecasts credible (they are on record before the datum is known)
@@ -91,7 +94,7 @@ The reader is the reader of the economic press, not the specialist.
 ### Order
 
 1. First version of janus, run in on the series of SF_MEG (done).
-2. HTML output and the archive by origin.
+2. HTML output and the archive by origin (done).
 3. The monthly cycle, run by hand and in private for two or three months.
 4. Open the site once it has some months of its own record to show.
 
