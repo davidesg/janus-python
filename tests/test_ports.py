@@ -10,7 +10,7 @@ D = os.path.join(os.path.dirname(__file__), "data")
 
 
 def _content(*path):
-    return [{k: v for k, v in dataclasses.asdict(r).items() if k != "path"}
+    return [{k: v for k, v in dataclasses.asdict(r).items() if k not in ("path", "text")}
             for r in read_reports(os.path.join(D, *path))]
 
 

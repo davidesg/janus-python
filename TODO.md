@@ -36,13 +36,17 @@ The reader is the reader of the economic press, not the specialist.
       with its tracking and its summary table, each series linked to the page
       fuf writes for it. Plus a page of keys for the reader (date, level, SD,
       variation, ERR, shading, P+).
-- [ ] **The archive.** Every bulletin kept with its origin and never rewritten.
-      It is what makes the forecasts credible (they are on record before the
-      datum is known) and what the evaluation of the service is made from.
-      janus keeps no history between origins yet.
-- [ ] **The record of the service's own errors**, read from the archive: by
-      series and horizon, RMSE, bias and how often the datum fell outside its
-      bands, against what the model announced.
+- [x] **The archive.** Every report kept with its origin and never
+      rewritten (`Service.archive`, tool `archive_service`): it is what makes
+      the forecasts credible (they are on record before the datum is known)
+      and what the evaluation of the service is made from. The bulletin is
+      kept only when the series share the origin (see "Forecast origin
+      shared").
+- [x] **The record of the service's own errors**, read from the archive
+      (`Archive.record`, tool `service_record`): by series and horizon, bias,
+      RMSE against the announced standard deviation, and how often the datum
+      fell outside its bands. Missing: the same by chapter and for the whole
+      service, and a test that takes the overlap of horizons into account.
 - [ ] **Aggregates and identities.** The euro area as the sum of its
       countries: Treadway aggregates the forecasts of the components (it beat
       forecasting the aggregate in every case he tried), with the standard
@@ -51,7 +55,8 @@ The reader is the reader of the economic press, not the specialist.
       its `.pre` ("S9/89 -17.8"), instead of typed into the registry.
 - [ ] **Forecast origin shared.** National institutes publish on different
       days: decide what one bulletin is when the series do not share an origin
-      (today the bulletin only says so).
+      (today the bulletin only says so, and the archive does not keep it:
+      in SF_MEG the series never share one).
 - [ ] The one-line report of random walks, the annual macro table, the mark of
       a provisional datum. Out of scope until the rest runs.
 

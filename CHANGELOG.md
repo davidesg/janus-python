@@ -1,5 +1,23 @@
 # Changelog — janus
 
+## Unreleased
+
+**The archive and the record of the service.**
+- `archive_reports` and `Service.archive()`: the FORECAST REPORT of every
+  series kept under its origin (`ARCHIVE/SERIES/YYYY-PP.out`), as the engine
+  wrote it, and the bulletin when the series share the origin. What is on
+  record is never rewritten: a different report of an origin already kept is
+  refused before anything is written. The registry names the folder with
+  `archive = "FOLDER"`.
+- `read_archive` and `Archive.record`: each archived forecast against the
+  datum that came later, by horizon: N, bias, RMSE, the standard deviation
+  the model announced, their ratio, and the errors beyond the band. One step
+  ahead it is the ERR the engine writes in the next report. Whether the model
+  is in logarithms is read from the table; with another Box-Cox
+  transformation the record is refused.
+- `ForecastReport.text`: the table as the engine wrote it.
+- Tools `archive_service` and `service_record`.
+
 ## 0.1.0 (30 Nov 2026)
 
 The first version. janus computes no forecast: it reads what the engines of

@@ -34,6 +34,7 @@ class ForecastReport:
     lead: int
     lines: list[Line] = field(default_factory=list)
     path: str = ""
+    text: str = ""              # the table as the engine wrote it
 
     @property
     def observed(self) -> list[Line]:
@@ -81,6 +82,7 @@ def read_reports(path: str) -> list[ForecastReport]:
             j += 1
         if not rep.lines:
             raise ValueError(f"{path}, line {i + 1}: a FORECAST REPORT with no lines")
+        rep.text = "\n".join(lines[i:j]).rstrip() + "\n"
         out.append(rep)
         i = j
     if not out:

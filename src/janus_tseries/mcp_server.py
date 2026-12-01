@@ -4,6 +4,7 @@ The library needs nothing; the server needs `mcp` (the extra `janus-tseries[mcp]
 """
 from __future__ import annotations
 
+from .archive import read_archive
 from .compare import (MATERIAL, NotComparable, compare, compare_several,
                       table_several)
 from .evaluation import read_evaluation, read_values
@@ -81,6 +82,21 @@ unit, source and comments (what the analyst declares about the forecast: the
 interventions, the assumptions). With it one call gives the bulletin of the
 origin: the signals first, then each chapter. If the series do not share one
 origin the bulletin says so: it is not one bulletin until they do.
+
+THE ARCHIVE (archive_service, service_record). A service publishes its
+forecasts before the datum is known, and they are credible because they stay
+on record. archive_service keeps the FORECAST REPORT of every series under its
+origin, and the bulletin; what is on record is never rewritten: if the report
+of an origin already kept comes out different, the tool refuses, and it is
+right to (data revised or a model changed are the forecast of a later origin;
+do not look for a way round). Archive each origin when its bulletin is issued,
+before the next datum. service_record reads the record back: every archived
+forecast against the datum that came later, by horizon. Read RMSE/SD first: 1
+is a model as wrong as it says; well above 1, bands and P+ that claim more
+than they deliver. A BIAS of one sign at every horizon is a level the model
+has not caught up with. With few origins on record say so: a record of six
+months is an anecdote, and horizons overlap (N errors are not N independent
+ones).
 """
 
 
@@ -252,6 +268,55 @@ def service_bulletin(registry: str, band: float = BAND) -> str:
         return f"NOT READ: {e}"
 
 
+def archive_service(registry: str, archive: str = "", band: float = BAND) -> str:
+    """Put the service's forecasts of this origin on record.
+
+    registry: the TOML file of the service. archive: the folder of the
+    archive; when empty, the one the registry names (`archive = "FOLDER"` at
+    its top, relative to it).
+
+    Keeps the FORECAST REPORT of each series as ARCHIVE/SERIES/YYYY-PP.out
+    and, when the series share the origin, the bulletin as
+    ARCHIVE/bulletins/YYYY-PP.txt. Nothing on record is rewritten: a report
+    already kept and identical is left; one that differs stops the call
+    before anything is written.
+    """
+    try:
+        svc = read_service(registry)
+        done = svc.archive(archive, band)
+    except (OSError, ValueError) as e:
+        return f"NOT ARCHIVED: {e}"
+    new = sum(n for _, _, n in done)
+    L = [f"{new} on record now, {len(done) - new} already there "
+         f"({archive or svc.archive_root})."]
+    L += [f"  {s} from {o}: {'new' if n else 'already on record'}" for s, o, n in done]
+    if len(svc.origins()) > 1:
+        L.append("The bulletin was NOT kept: the series do not share one origin.")
+    return "\n".join(L)
+
+
+def service_record(archive: str, series: str = "", band: float = BAND) -> str:
+    """The record of the service's own errors, from its archive.
+
+    archive: the folder archive_service writes. series: one series; all of
+    them if empty.
+
+    Per series and horizon: N forecasts that have met their datum, their mean
+    error (BIAS) and RMSE, the standard deviation the model announced (SD),
+    RMSE/SD, and how many errors fell beyond `band` standard deviations
+    against how many the model announces. Error: observed minus forecast, in
+    per cent when the model is in logarithms and in the units of the series
+    otherwise, as fuf writes ERR.
+    """
+    try:
+        arc = read_archive(archive)
+        names = [series] if series else sorted(arc.reports)
+        return "\n\n".join("```\n" + arc.record(n, band).table() + "\n```"
+                           for n in names)
+    except (OSError, ValueError) as e:
+        return f"NOT READ: {e}"
+
+
 def tracking_history(evaluation: str, out: str, series: str, start_year: int,
                      start_period: int = 1, freq: int = 12, log: bool = True,
                      actuals: str = "", band: float = BAND) -> str:
@@ -293,6 +358,8 @@ def main() -> None:
     server.tool()(tracking_table)
     server.tool()(tracking_history)
     server.tool()(service_bulletin)
+    server.tool()(archive_service)
+    server.tool()(service_record)
     server.run()
 
 

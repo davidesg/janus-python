@@ -159,9 +159,19 @@ the whole sample it is a residual.
   comments, and `Service.bulletin()` writes the bulletin of the origin: the
   signals first, then the tracking and the summary of each chapter.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has seven tools:
+* `Service.archive()` puts the origin on record: the FORECAST REPORT of each
+  series as `ARCHIVE/SERIES/YYYY-PP.out`, as the engine wrote it, and the
+  bulletin when the series share the origin. Nothing on record is rewritten:
+  a report of an origin already kept that comes out different is refused.
+  `read_archive(...).record(series)` reads the record back: every archived
+  forecast against the datum that came later (the observed line of a later
+  report), by horizon: bias, RMSE against the standard deviation the model
+  announced, and the errors beyond the band against those it announces.
+
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has nine tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back
 the FORECAST REPORT of any engine's `.out`, `summary_table`,
-`tracking_table`, `tracking_history` and `service_bulletin`.
+`tracking_table`, `tracking_history`, `service_bulletin`, `archive_service`
+and `service_record`.
 
 The page of each series is the engines' own (fuf's report); janus draws none.

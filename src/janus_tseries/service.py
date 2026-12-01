@@ -19,6 +19,10 @@ that heading blank; the registry holds it. A TOML file:
     source   = "INE"
     comments = "S3/2020 -1.2"
 
+and, at the top, optionally where the service keeps its record:
+
+    archive = "archive"               # a folder, relative to this file
+
 janus reads the FORECAST REPORT of each and writes the bulletin of the origin:
 per chapter, the tracking of the last datum and the summary table.
 """
@@ -27,6 +31,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from .archive import archive_reports
 from .report import ForecastReport, read_reports
 from .summary import Summary, summary_row
 from .tracking import BAND, Tracking, track
@@ -71,6 +76,21 @@ class Service:
     name: str
     chapters: list[Chapter] = field(default_factory=list)
     path: str = ""
+    archive_root: str = ""
+
+    def archive(self, root: str = "", band: float = BAND) -> list[tuple[str, str, bool]]:
+        """Put the report of every series, and the bulletin, on record.
+
+        root: the folder of the archive; the registry's `archive` when empty.
+        Nothing on record is rewritten (see `archive_reports`). Returns
+        (series, origin, new) for each series.
+        """
+        root = root or self.archive_root
+        if not root:
+            raise ValueError("no archive: give its folder, or write `archive = "
+                             "\"FOLDER\"` at the top of the registry")
+        return archive_reports(root, [e.report for c in self.chapters
+                                      for e in c.entries], self.bulletin(band))
 
     def origins(self) -> list[str]:
         """The forecast origins of its series, each once, in order of appearance."""
@@ -127,6 +147,8 @@ def read_service(path: str) -> Service:
             raise ValueError(f"{path}: not a registry ({e})") from None
     here = os.path.dirname(os.path.abspath(path))
     svc = Service(str(raw.get("name", "")) or os.path.basename(path), path=path)
+    if raw.get("archive"):
+        svc.archive_root = os.path.join(here, str(raw["archive"]))
     for c in raw.get("chapter", []):
         ch = Chapter(str(c.get("title", "")))
         for s in c.get("series", []):
