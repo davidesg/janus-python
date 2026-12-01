@@ -102,7 +102,9 @@ one. A partial bulletin is a legitimate reading of what has arrived; say that
 it is partial. service_record reads the record back: every archived
 forecast against the datum that came later, by horizon. Read RMSE/SD first: 1
 is a model as wrong as it says; well above 1, bands and P+ that claim more
-than they deliver. A BIAS of one sign at every horizon is a level the model
+than they deliver. With `registry` it adds the chapters and the whole
+service, the series pooled in standard deviations (RMS Z reads like RMSE/SD).
+A BIAS of one sign at every horizon is a level the model
 has not caught up with. With few origins on record say so: a record of six
 months is an anecdote, and horizons overlap (N errors are not N independent
 ones).
@@ -356,11 +358,14 @@ def archive_service(registry: str, archive: str = "", band: float = BAND) -> str
     return "\n".join(L)
 
 
-def service_record(archive: str, series: str = "", band: float = BAND) -> str:
+def service_record(archive: str = "", series: str = "", band: float = BAND,
+                   registry: str = "") -> str:
     """The record of the service's own errors, from its archive.
 
     archive: the folder archive_service writes. series: one series; all of
-    them if empty.
+    them if empty. registry: the TOML file of the service; then, after the
+    series, its chapters and the whole service (and `archive` may be left
+    empty when the registry names it).
 
     Per series and horizon: N forecasts that have met their datum, their mean
     error (BIAS) and RMSE, the standard deviation the model announced (SD),
@@ -368,12 +373,25 @@ def service_record(archive: str, series: str = "", band: float = BAND) -> str:
     against how many the model announces. Error: observed minus forecast, in
     per cent when the model is in logarithms and in the units of the series
     otherwise, as fuf writes ERR.
+
+    Per chapter and for the service the series are pooled, each error over
+    the standard deviation its forecast announced (Z): MEAN Z, the common
+    bias in standard deviations, and RMS Z, 1 when the models are together
+    as wrong as they say. Errors of neighbouring origins and of series of one
+    chapter are not independent: N is not N independent errors.
     """
     try:
-        arc = read_archive(archive)
-        names = [series] if series else sorted(arc.reports)
-        return "\n\n".join("```\n" + arc.record(n, band).table() + "\n```"
-                           for n in names)
+        svc = read_service(registry) if registry else None
+        arc = read_archive(archive or svc._root(""))
+        if svc and not series:
+            names = [e.series for c in svc.chapters for e in c.entries
+                     if e.series in arc.reports]
+        else:
+            names = [series] if series else sorted(arc.reports)
+        tables = [arc.record(n, band).table() for n in names]
+        if svc and not series:
+            tables += [p.table() for p in svc.record(arc.root, band)]
+        return "\n\n".join("```\n" + t + "\n```" for t in tables)
     except (OSError, ValueError) as e:
         return f"NOT READ: {e}"
 

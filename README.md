@@ -170,6 +170,8 @@ the whole sample it is a residual.
   forecast against the datum that came later (the observed line of a later
   report), by horizon: bias, RMSE against the standard deviation the model
   announced, and the errors beyond the band against those it announces.
+  By chapter and for the whole service (`Service.record`) the series are
+  pooled, each error over the standard deviation its forecast announced.
 
 The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has ten tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back

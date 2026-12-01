@@ -178,3 +178,38 @@ def test_the_tools(tmp_path):
         "NOT ARCHIVED: no archive")
     assert M.archive_service(_registry(tmp_path, 202), str(tmp_path / "other")
                              ).startswith("2 on record now")
+
+
+def test_the_record_of_a_chapter_pools_the_series_in_standard_deviations(tmp_path):
+    import math
+    _fill(str(tmp_path))
+    arc = read_archive(str(tmp_path))
+    both = arc.pooled(["IPC_ES", "GS1", "NOT_THERE"], "Prices and rates")
+    assert [r.series for r in both.records] == ["IPC_ES", "GS1"]
+    z = [o.z for n in ("IPC_ES", "GS1") for o in arc.record(n).outcomes
+         if o.horizon == 1]
+    h, k, n, mean, rms, beyond = both.horizons()[0]
+    assert (h, k, n) == (1, 2, 14)              # a series in logs with one in levels
+    assert mean == pytest.approx(sum(z) / 14)
+    assert rms == pytest.approx(math.sqrt(sum(x * x for x in z) / 14))
+    assert beyond == sum(abs(x) > 2 for x in z)
+    t = both.table().splitlines()
+    assert t[0] == "RECORD OF THE SERVICE: Prices and rates"
+    assert t[1].startswith("2 series together.")
+    assert len(t) == 6 + 6                      # heading and six horizons
+
+
+def test_the_record_of_a_service_by_chapter_and_whole(tmp_path):
+    for g in range(200, 208):
+        read_service(_registry(tmp_path, g)).archive()
+    reg = _registry(tmp_path, 207)
+    svc = read_service(reg)
+    # two chapters of one series each: only the whole service is pooled
+    whole, = svc.record()
+    assert whole.name == "Prices" and len(whole.records) == 2
+    out = M.service_record(registry=reg)
+    heads = [l for l in out.splitlines() if l.startswith("RECORD OF THE SERVICE")]
+    assert heads == ["RECORD OF THE SERVICE: IPC_ES", "RECORD OF THE SERVICE: WTI",
+                     "RECORD OF THE SERVICE: Prices"]          # registry's order
+    assert M.service_record(registry=reg, series="WTI").count("RECORD OF") == 1
+    assert M.service_record(registry="nowhere.toml").startswith("NOT READ")

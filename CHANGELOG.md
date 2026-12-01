@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**The record by chapter and of the whole service.**
+- `Archive.pooled` and `Service.record()` (`Pooled`): several series
+  together, each error over the standard deviation its forecast announced
+  (Z). By horizon: the series and errors in it, MEAN Z (the common bias),
+  RMS Z (1 when the models are as wrong as they say) and the errors beyond
+  the band. `service_record` takes `registry` and adds these tables.
+
 **The bulletin as a page.**
 - `Service.html()` and `Service.write_html(folder)` (module `page`, tool
   `bulletin_page`): the bulletin as one page of HTML that stands alone (no

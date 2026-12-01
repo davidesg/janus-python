@@ -156,6 +156,17 @@ class Service:
             bulletins.append((period, state))
         return Archived(done, bulletins)
 
+    def record(self, root: str = "", band: float = BAND) -> list:
+        """The record of the service from its archive: one `Pooled` per
+        chapter with more than one series, then one for the whole service."""
+        arc = read_archive(self._root(root))
+        out = [arc.pooled([e.series for e in c.entries], c.title, band)
+               for c in self.chapters if len(c.entries) > 1]
+        if len(self.chapters) > 1 or not out:
+            out.append(arc.pooled([e.series for c in self.chapters
+                                   for e in c.entries], self.name, band))
+        return out
+
     def origins(self) -> list[str]:
         """The forecast origins of its series, each once, in order of appearance."""
         seen: list[str] = []

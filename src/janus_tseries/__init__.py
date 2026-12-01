@@ -8,7 +8,7 @@ and reports.
 
 The convention is fuf's: the error is OBSERVED minus FORECAST.
 """
-from .archive import (Archive, HorizonRecord, Outcome, Record, archive_reports,
+from .archive import (Archive, HorizonRecord, Outcome, Pooled, Record, archive_reports,
                       keep_bulletin, read_archive)
 from .compare import (MATERIAL, Comparison, Horizon, NotComparable, compare,
                       compare_several, diebold_mariano, table_several)
@@ -19,7 +19,7 @@ from .service import Archived, Chapter, Entry, Service, read_service
 from .summary import Summary, SummaryRow, YearEnd, p_plus, summary, summary_row
 
 __version__ = "0.1.0"
-__all__ = ["Archive", "HorizonRecord", "Outcome", "Record", "archive_reports",
+__all__ = ["Archive", "HorizonRecord", "Outcome", "Pooled", "Record", "archive_reports",
            "keep_bulletin", "read_archive",
            "MATERIAL", "Comparison", "Horizon", "NotComparable", "compare",
            "compare_several", "diebold_mariano", "table_several",

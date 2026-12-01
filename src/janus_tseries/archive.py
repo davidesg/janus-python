@@ -178,6 +178,48 @@ class Record:
 
 
 @dataclass
+class Pooled:
+    """The record of several series together: a chapter, or the service.
+
+    The series have different units and risks, so their errors are pooled
+    over the standard deviation each forecast announced (Z = ERR/SD): the
+    mean of Z is the common bias, in standard deviations, and its root mean
+    square is 1 when the models, together, are as wrong as they say.
+    """
+    name: str
+    records: list[Record] = field(default_factory=list)
+    band: float = BAND
+
+    def horizons(self) -> list[tuple[int, int, int, float, float, int]]:
+        """(horizon, series with an outcome, N, mean Z, RMS Z, beyond)."""
+        out = []
+        for h in sorted({o.horizon for r in self.records for o in r.outcomes}):
+            by = [[o.z for o in r.outcomes if o.horizon == h] for r in self.records]
+            z = [x for b in by for x in b]
+            out.append((h, sum(1 for b in by if b), len(z), sum(z) / len(z),
+                        math.sqrt(sum(x * x for x in z) / len(z)),
+                        sum(abs(x) > self.band for x in z)))
+        return out
+
+    def table(self, level: float = CALIBRATION) -> str:
+        p = math.erfc(self.band / math.sqrt(2.0))
+        head = (f"{'H':>3}{'SERIES':>8}{'N':>6}{'MEAN Z':>10}{'RMS Z':>9}"
+                f"{'BEYOND':>8}{'EXPECTED':>10}")
+        L = [f"RECORD OF THE SERVICE: {self.name}",
+             f"{len(self.records)} series together. Z: error over the standard "
+             "deviation its forecast announced.",
+             "RMS Z: 1 when the models are as wrong as they say. BEYOND: errors "
+             f"beyond {self.band:g} SD; * more than the models announce.", "",
+             head, "-" * len(head)]
+        for h, k, n, m, r, b in self.horizons():
+            L.append(f"{h:>3}{k:>8}{n:>6}{m:>10.2f}{r:>9.2f}{b:>8}{n * p:>10.1f}"
+                     + ("  *" if not _few(b, n, self.band, level) else ""))
+        if not any(r.outcomes for r in self.records):
+            L.append("No forecast on record has met its datum yet.")
+        return "\n".join(L)
+
+
+@dataclass
 class Archive:
     root: str
     reports: dict[str, list[ForecastReport]] = field(default_factory=dict)
@@ -213,6 +255,14 @@ class Archive:
                 rec.outcomes.append(Outcome(r.origin.strip(), l.date.strip(), h,
                                             l.level, l.level_sd, a, e))
         return rec
+
+
+    def pooled(self, series: list[str], name: str = "",
+               band: float = BAND) -> Pooled:
+        """The record of `series` together (see `Pooled`). Those with no
+        report on record are left out."""
+        return Pooled(name, [self.record(s, band) for s in series
+                             if s in self.reports], band)
 
 
 def _in_logs(reps: list[ForecastReport]) -> bool:

@@ -46,8 +46,10 @@ The reader is the reader of the economic press, not the specialist.
 - [x] **The record of the service's own errors**, read from the archive
       (`Archive.record`, tool `service_record`): by series and horizon, bias,
       RMSE against the announced standard deviation, and how often the datum
-      fell outside its bands. Missing: the same by chapter and for the whole
-      service, and a test that takes the overlap of horizons into account.
+      fell outside its bands. By chapter and for the whole service the
+      series are pooled in standard deviations (`Service.record`). Missing:
+      a test that takes into account the overlap of horizons and the
+      correlation between the series of a chapter.
 - [ ] **Aggregates and identities.** The euro area as the sum of its
       countries: Treadway aggregates the forecasts of the components (it beat
       forecasting the aggregate in every case he tried), with the standard
