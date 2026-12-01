@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**The cycle of a service.**
+- `cycle.run(registry)`, the command `janus-cycle REGISTRY` and the tool
+  `run_cycle`: what is done each time a figure arrives, in one call. Each
+  series declares `model` (fuf's input of the estimation window, as
+  `fue NAME -f H` wrote it) and `data` (the series to date) instead of
+  `out`. fuf forecasts from the last datum with the parameters held, in
+  `WORK/YYYY-PP/` (input, `.out`, page in PDF); the reports go on record and
+  the pages are written (`SITE/index.html`, `SITE/YYYY-PP.html`,
+  `SITE/keys.html`). Nothing is re-estimated. A revision of the data of the
+  estimation window is said; a different forecast of an origin on record is
+  refused by the archive, and said.
+- janus still computes no forecast: fuf does (1.10 or later; `--fuf`,
+  `$JANUS_FUF` or the PATH).
+- Registry: `model`, `data` per series; `work` and `site` at the top.
+
 **The record by chapter and of the whole service.**
 - `Archive.pooled` and `Service.record()` (`Pooled`): several series
   together, each error over the standard deviation its forecast announced

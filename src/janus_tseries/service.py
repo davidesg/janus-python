@@ -21,6 +21,9 @@ that heading blank; the registry holds it. A TOML file:
     page     = "prices/IPC_ES.png"    # the page the engine drew, if any: a
                                       # file relative to this one, or a URL
 
+A series the cycle forecasts (see `cycle`) declares, instead of `out`, its
+`model` (fuf's input of the estimation window) and its `data` (to date).
+
 and, at the top, optionally where the service keeps its record:
 
     archive = "archive"               # a folder, relative to this file
@@ -35,7 +38,8 @@ import os
 from dataclasses import dataclass, field, replace
 
 from . import page as _page
-from .archive import _key, archive_reports, keep_bulletin, read_archive
+from . import cycle as _cycle
+from .archive import _key, _stem, archive_reports, keep_bulletin, read_archive
 from .report import ForecastReport, read_reports
 from .summary import Summary, summary_row
 from .tracking import BAND, Tracking, track
@@ -55,6 +59,8 @@ class Entry:
     source: str = ""
     comments: str = ""
     page: str = ""
+    model: str = ""             # fuf's input of the estimation window, and
+    data: str = ""              # the series to date: the cycle writes `out`
     report: ForecastReport | None = None
 
     @property
@@ -90,6 +96,7 @@ class Service:
     chapters: list[Chapter] = field(default_factory=list)
     path: str = ""
     archive_root: str = ""
+    work_root: str = ""         # where the cycle works, a folder per origin
     period: str = ""            # set when put together from the archive
     missing: list[tuple[str, str, str]] = field(default_factory=list)
 
@@ -99,6 +106,14 @@ class Service:
             raise ValueError("no archive: give its folder, or write `archive = "
                              "\"FOLDER\"` at the top of the registry")
         return root
+
+    def _page_at(self, e: Entry, period: str) -> str:
+        """The page of a series of the cycle is that of the origin asked for."""
+        if not e.model:
+            return e.page
+        stem = os.path.splitext(os.path.basename(e.model))[0]
+        page = os.path.join(self.work_root, _stem(period), stem + ".pdf")
+        return page if os.path.exists(page) else ""
 
     @property
     def complete(self) -> bool:
@@ -116,7 +131,7 @@ class Service:
         arc = read_archive(self._root(root))
         _key(period)                                # a date, or it raises
         svc = Service(self.name, path=self.path, archive_root=self.archive_root,
-                      period=period.strip())
+                      work_root=self.work_root, period=period.strip())
         for c in self.chapters:
             ch = Chapter(c.title)
             for e in c.entries:
@@ -126,7 +141,8 @@ class Service:
                     svc.missing.append((c.title, e.name,
                                         on[-1].origin.strip() if on else ""))
                 else:
-                    ch.entries.append(replace(e, report=r))
+                    ch.entries.append(replace(e, report=r,
+                                              page=self._page_at(e, period)))
             if ch.entries:
                 svc.chapters.append(ch)
         return svc
@@ -235,26 +251,63 @@ class Service:
         return _page.write(self, folder, band, name)
 
 
-def read_service(path: str) -> Service:
-    """A service from its registry, with the FORECAST REPORT of every series."""
+_KEYS = {"out", "series", "title", "unit", "source", "comments", "page", "model",
+         "data"}
+
+
+def _raw(path: str) -> tuple[dict, str]:
     with open(path, "rb") as fh:
         try:
             raw = _toml.load(fh)
         except _toml.TOMLDecodeError as e:
             raise ValueError(f"{path}: not a registry ({e})") from None
-    here = os.path.dirname(os.path.abspath(path))
+    return raw, os.path.dirname(os.path.abspath(path))
+
+
+def _plan(path: str, here: str, work: str, s: dict):
+    if ("model" in s) != ("data" in s):
+        raise ValueError(f"{path}: `model` and `data` go together (the series "
+                         f"of {s.get('model') or s.get('data')})")
+    if "out" in s:
+        raise ValueError(f"{path}: a series with `model` and `data` has no `out`: "
+                         "the cycle writes it")
+    return _cycle.plan(os.path.join(here, str(s["model"])),
+                       os.path.join(here, str(s["data"])), work)
+
+
+def registry_plans(path: str) -> tuple[list, str]:
+    """What the cycle has to forecast (a `cycle.Plan` per series that declares
+    `model` and `data`), and the folder of the pages."""
+    raw, here = _raw(path)
+    work = os.path.join(here, str(raw.get("work", _cycle.WORK)))
+    return ([_plan(path, here, work, s) for c in raw.get("chapter", [])
+             for s in c.get("series", []) if "model" in s or "data" in s],
+            os.path.join(here, str(raw.get("site", _cycle.SITE))))
+
+
+def read_service(path: str) -> Service:
+    """A service from its registry, with the FORECAST REPORT of every series."""
+    raw, here = _raw(path)
     svc = Service(str(raw.get("name", "")) or os.path.basename(path), path=path)
+    svc.work_root = os.path.join(here, str(raw.get("work", _cycle.WORK)))
     if raw.get("archive"):
         svc.archive_root = os.path.join(here, str(raw["archive"]))
     for c in raw.get("chapter", []):
         ch = Chapter(str(c.get("title", "")))
         for s in c.get("series", []):
+            if set(s) - _KEYS:
+                raise ValueError(f"{path}: {sorted(set(s) - _KEYS)} is not a key of "
+                                 f"a series (they are {sorted(_KEYS)})")
+            if "model" in s or "data" in s:
+                p = _plan(path, here, svc.work_root, s)
+                if not os.path.exists(p.out):
+                    raise ValueError(f"{path}: {p.model.series} has no forecast "
+                                     f"from {p.origin} yet: run the cycle")
+                s = dict(s, out=p.out, series=s.get("series", p.model.series))
+                if "page" not in s and os.path.exists(p.page):
+                    s["page"] = p.page
             if "out" not in s:
                 raise ValueError(f"{path}: a series of {ch.title!r} without its `out`")
-            known = {"out", "series", "title", "unit", "source", "comments", "page"}
-            if set(s) - known:
-                raise ValueError(f"{path}: {sorted(set(s) - known)} is not a key of "
-                                 f"a series (they are {sorted(known)})")
             e = Entry(**{k: str(v) for k, v in s.items()})
             reps = read_reports(os.path.join(here, e.out))
             if e.series:

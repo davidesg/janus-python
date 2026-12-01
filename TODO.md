@@ -71,10 +71,15 @@ The reader is the reader of the economic press, not the specialist.
 - [ ] An adapter for the CPI of the United States (BLS or FRED) and, if wanted,
       the HICP of the euro area (Eurostat). The registry of SF_MEG holds
       national CPIs, not harmonised ones.
-- [ ] **The monthly cycle**, one program: update the data, forecast from the
-      new origin with the parameters held, write pages and bulletin, archive.
-      Re-estimate only by a written rule (a signal that stays, a revision of
-      the data, once a year), never silently.
+- [x] **The monthly cycle**, one program (`janus-cycle`, tool `run_cycle`,
+      in janus by David's decision, 1 Dec 2026): forecast from the new
+      origin with the parameters held (fuf), write pages and bulletin,
+      archive. It never re-estimates: a new model file is the analyst's.
+      Missing: updating the data is still outside (the updater of SF_MEG
+      writes the CSV the cycle reads); series whose model has a
+      deterministic variable of its own (several columns of data); models
+      of the other engines (transfer functions, systems); an index of the
+      bulletins of the site.
 - [ ] What is not statistics: the analyst's paragraph of the month and the
       explanation of each signal. The system only points at what asks for one.
 - [ ] The conditions of reuse of each institute, before redistributing data.
@@ -97,7 +102,8 @@ The reader is the reader of the economic press, not the specialist.
 
 1. First version of janus, run in on the series of SF_MEG (done).
 2. HTML output and the archive by origin (done).
-3. The monthly cycle, run by hand and in private for two or three months.
+3. The monthly cycle (the program: done), run by hand and in private for
+   two or three months.
 4. Open the site once it has some months of its own record to show.
 
 ## First version (0.1.0): done, 30 Nov 2026

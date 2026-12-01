@@ -329,6 +329,31 @@ def bulletin_page(registry: str, folder: str, band: float = BAND,
     return "\n".join(L)
 
 
+def run_cycle(registry: str, fuf: str = "", band: float = BAND) -> str:
+    """One run of the cycle of a service: call it whenever a figure arrives.
+
+    registry: the TOML file of the service. Each series the cycle forecasts
+    declares, instead of `out`, `model` (the input file of fuf that
+    `fue NAME -f H` wrote on the estimation window: parameters, innovation
+    variance and the data of that window) and `data` (the series to date: a
+    column of numbers, or a CSV with `date` and `value`). At the top of the
+    registry, optionally, `archive`, `work` and `site` (folders).
+    fuf: the program; $JANUS_FUF or the one in the PATH when empty.
+
+    For each series: fuf forecasts from the last datum with the parameters of
+    the model file, in WORK/YYYY-PP/ (its input, its .out, its page in PDF).
+    Nothing is re-estimated. Then the reports are put on record (as
+    archive_service) and the pages written: SITE/index.html, the bulletin of
+    each period of this run (SITE/YYYY-PP.html) and SITE/keys.html.
+    Says, per series, whether data of the estimation window were revised.
+    """
+    from . import cycle
+    try:
+        return cycle.run(registry, fuf, band).report()
+    except (OSError, ValueError) as e:
+        return f"NOT RUN: {e}"
+
+
 def archive_service(registry: str, archive: str = "", band: float = BAND) -> str:
     """Put the service's forecasts on record. Call it whenever a figure arrives.
 
@@ -438,6 +463,7 @@ def main() -> None:
     server.tool()(tracking_history)
     server.tool()(service_bulletin)
     server.tool()(bulletin_page)
+    server.tool()(run_cycle)
     server.tool()(archive_service)
     server.tool()(service_record)
     server.run()

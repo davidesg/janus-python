@@ -20,6 +20,7 @@ mcp  = ["mcp>=1.0,<2"]
 
 [project.scripts]
 janus = "janus_tseries.mcp_server:main"
+janus-cycle = "janus_tseries.cycle:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

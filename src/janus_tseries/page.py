@@ -86,7 +86,7 @@ def _anchor(chapter: int, series: str) -> str:
 
 def _href(page: str, registry: str, folder: str) -> str:
     """Where the engine's page of a series is, as seen from the bulletin."""
-    if "://" in page or os.path.isabs(page):
+    if "://" in page:
         return page
     here = os.path.dirname(os.path.abspath(registry)) if registry else os.getcwd()
     return os.path.relpath(os.path.join(here, page),

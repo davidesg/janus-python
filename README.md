@@ -173,11 +173,25 @@ the whole sample it is a residual.
   By chapter and for the whole service (`Service.record`) the series are
   pooled, each error over the standard deviation its forecast announced.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has ten tools:
+**The cycle.** `janus-cycle service.toml` (tool `run_cycle`) does, each time
+a figure arrives, all of the above in one call. A series of the registry
+then declares, instead of `out`,
+
+    model = "models/forecast_IPC_ES.inp"   # fuf's input, as `fue IPC_ES -f 24`
+                                           # wrote it on the estimation window
+    data  = "data/IPC_ES.csv"              # the series to date (date,value)
+
+and fuf (1.10 or later; `--fuf`, `$JANUS_FUF` or the PATH) forecasts from the
+last datum with the parameters of that file, in `work/YYYY-PP/`: its `.out`,
+which janus reads, and its page in PDF, which the bulletin links to. The
+reports go on record and the pages are written in `site/`. Nothing is
+re-estimated: a new model file is the analyst's decision.
+
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has eleven tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back
 the FORECAST REPORT of any engine's `.out`, `summary_table`,
 `tracking_table`, `tracking_history`, `service_bulletin`, `bulletin_page`,
-`archive_service`
+`run_cycle`, `archive_service`
 and `service_record`.
 
 The bulletin is also a page of HTML (`Service.html`, `Service.write_html`,

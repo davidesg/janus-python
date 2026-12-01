@@ -1,0 +1,150 @@
+"""The cycle: fuf's forecast from the last datum, the parameters held."""
+import os
+import shutil
+
+import pytest
+
+from janus_tseries import cycle, read_reports, read_service
+from janus_tseries import mcp_server as M
+
+D = os.path.join(os.path.dirname(__file__), "data")
+MODEL = os.path.join(D, "cycle", "forecast_IPC_ES.inp")
+E = 251                                     # the estimation window of the tests
+
+try:
+    FUF = cycle.find_fuf()
+except ValueError:
+    FUF = ""
+needs_fuf = pytest.mark.skipif(not FUF, reason="fuf not found (set JANUS_FUF)")
+
+
+def _service(tmp_path, n, extra="", csv=True):
+    """A service of one series: the model cut to E data, and n data to date."""
+    whole = cycle.read_model(MODEL)
+    cut = cycle.Model(**{**whole.__dict__, "values": whole.values[:E]})
+    os.makedirs(tmp_path / "models", exist_ok=True)
+    (tmp_path / "models" / "forecast_IPC_ES.inp").write_text(cut.to(whole.values[:E]))
+    rows = [f"{2002 + k // 12}-{k % 12 + 1:02d},{v!r}" if csv else repr(v)
+            for k, v in enumerate(whole.values[:n])]
+    (tmp_path / "ipc.csv").write_text("\n".join((["date,value"] if csv else []) + rows) + "\n")
+    reg = tmp_path / "s.toml"
+    reg.write_text("name = 'Prices'\narchive = 'kept'\n" + extra
+                   + "[[chapter]]\ntitle = 'P'\n[[chapter.series]]\n"
+                   "model = 'models/forecast_IPC_ES.inp'\ndata = 'ipc.csv'\n"
+                   "title = 'CPI'\n")
+    return str(reg)
+
+
+def test_the_model_file_is_read_and_written_with_other_data():
+    m = cycle.read_model(MODEL)
+    assert (m.series, m.freq, m.period, m.year, len(m.values)) == (
+        "IPC_ES", 12, 1, 2002, 263)
+    assert (m.date(1), m.date(12), m.date(263)) == ("1/2002", "12/2002", "11/2023")
+    text = m.to(m.values[:100]).split("\n")
+    assert text[m._nobs] == " 100  1 2002 IPC_ES"
+    assert text[:m._nobs] == m.lines[:m._nobs]                 # the model, untouched
+    assert text[m._nobs + 1:m._data + 1] == m.lines[m._nobs + 1:m._data + 1]
+    assert [float(x) for x in text[m._data + 1:] if x.strip()] == m.values[:100]
+    with pytest.raises(ValueError, match="not an input file of fuf"):
+        cycle.read_model(os.path.join(D, "fuf", "IPC_ES_m02.out"))
+
+
+def test_the_plan_of_a_series(tmp_path):
+    reg = _service(tmp_path, 263)
+    (p,), site = __import__("janus_tseries.service", fromlist=["x"]).registry_plans(reg)
+    assert (p.origin, len(p.values), p.revised) == ("11/2023", 263, 0)
+    assert p.out == str(tmp_path / "work" / "2023-11" / "forecast_IPC_ES.out")
+    assert site == str(tmp_path / "site")
+    with pytest.raises(ValueError, match="run the cycle"):
+        read_service(reg)
+    # data that begin elsewhere, or too few
+    lines = (tmp_path / "ipc.csv").read_text().splitlines()
+    (tmp_path / "ipc.csv").write_text("\n".join([lines[0]] + lines[2:]) + "\n")
+    with pytest.raises(ValueError, match="begins at 2/2002 and has no 1/2002"):
+        cycle.plan(str(tmp_path / "models" / "forecast_IPC_ES.inp"),
+                   str(tmp_path / "ipc.csv"), "w")
+    # a longer history is taken from the first datum of the model on
+    (tmp_path / "ipc.csv").write_text("\n".join(
+        [lines[0], "2001-11,1.0", "2001-12,2.0"] + lines[1:]) + "\n")
+    p = cycle.plan(str(tmp_path / "models" / "forecast_IPC_ES.inp"),
+                   str(tmp_path / "ipc.csv"), "w")
+    assert (p.origin, len(p.values), p.revised) == ("11/2023", 263, 0)
+    (tmp_path / "ipc.csv").write_text("\n".join(lines[:50]) + "\n")
+    with pytest.raises(ValueError, match="fewer than the 251"):
+        cycle.plan(str(tmp_path / "models" / "forecast_IPC_ES.inp"),
+                   str(tmp_path / "ipc.csv"), "w")
+
+
+def test_a_revision_of_the_window_is_said(tmp_path):
+    _service(tmp_path, 263, csv=False)
+    v = (tmp_path / "ipc.csv").read_text().splitlines()
+    v[10] = repr(float(v[10]) + 0.5)
+    (tmp_path / "ipc.csv").write_text("\n".join(v) + "\n")
+    p = cycle.plan(str(tmp_path / "models" / "forecast_IPC_ES.inp"),
+                   str(tmp_path / "ipc.csv"), "w")
+    assert p.revised == 1 and p.change == pytest.approx(0.5)
+
+
+@needs_fuf
+def test_the_cycle_forecasts_like_fuf_on_the_whole_file(tmp_path):
+    """The parameters held and the data extended to the origin: the table is
+    the one fuf writes from the file that had them all."""
+    c = cycle.run(_service(tmp_path, 263))
+    mine, = read_reports(c.plans[0].out)
+    ref, = read_reports(os.path.join(D, "fuf", "IPC_ES_m02.out"))
+    assert mine.origin == ref.origin and len(mine.lines) == len(ref.lines)
+    for a, b in zip(mine.lines, ref.lines):
+        for f in ("level", "level_sd", "period", "period_sd", "annual", "annual_sd",
+                  "err"):
+            x, y = getattr(a, f), getattr(b, f)
+            assert (x is None) == (y is None) and (x is None or abs(x - y) < 2e-4), \
+                (a.date, f)
+
+
+@needs_fuf
+def test_month_after_month(tmp_path):
+    reg = _service(tmp_path, 261)
+    c = cycle.run(reg)
+    assert c.archived.series == [("IPC_ES", "9/2023", True)]
+    assert c.archived.bulletins == [("9/2023", "kept")]
+    assert [os.path.basename(p) for p in c.pages] == ["index.html", "2023-09.html",
+                                                      "keys.html"]
+    assert "origin 9/2023, 10 data after the 251" in c.report()
+    # the same again: nothing new
+    again = cycle.run(reg)
+    assert again.archived.series == [("IPC_ES", "9/2023", False)]
+    # the next figure arrives
+    c = cycle.run(_service(tmp_path, 262))
+    assert c.archived.series == [("IPC_ES", "10/2023", True)]
+    assert sorted(os.listdir(tmp_path / "kept" / "IPC_ES")) == ["2023-09.out",
+                                                               "2023-10.out"]
+    assert sorted(os.listdir(tmp_path / "work")) == ["2023-09", "2023-10"]
+    # each bulletin links to the page fuf drew from ITS origin
+    for name, folder in (("index.html", "2023-10"), ("2023-09.html", "2023-09")):
+        h = (tmp_path / "site" / name).read_text()
+        assert f'href="../work/{folder}/forecast_IPC_ES.pdf"' in h
+    assert (tmp_path / "work" / "2023-10" / "forecast_IPC_ES.pdf").exists()
+    # a datum revised with no new one: the forecast of that origin is on record
+    v = (tmp_path / "ipc.csv").read_text().splitlines()
+    v[-1] = v[-1].split(",")[0] + "," + repr(float(v[-1].split(",")[1]) + 1.0)
+    (tmp_path / "ipc.csv").write_text("\n".join(v) + "\n")
+    c = cycle.run(reg)
+    assert "already on record and different" in c.refused
+    assert "NOT ARCHIVED" in c.report()
+    # the record reads back the one-step forecast of 9/2023 against 10/2023
+    assert "RECORD OF THE SERVICE: IPC_ES" in M.service_record(registry=reg)
+
+
+@needs_fuf
+def test_the_tool_and_the_command(tmp_path, capsys):
+    reg = _service(tmp_path, 263)
+    out = M.run_cycle(reg)
+    assert out.startswith("1 series forecast by fuf, parameters held:")
+    assert "Bulletin of 11/2023: kept" in out
+    assert cycle.main([reg]) == 0
+    assert "already there" in capsys.readouterr().out
+    assert M.run_cycle("nowhere.toml").startswith("NOT RUN")
+    assert M.run_cycle(reg, fuf="no-such-fuf").startswith("NOT RUN: fuf not found")
+    assert M.run_cycle(reg, fuf="true").startswith("NOT RUN:") and \
+        "not the program fuf" in M.run_cycle(reg, fuf="true")
+    assert cycle.main([str(tmp_path / "none.toml")]) == 1
