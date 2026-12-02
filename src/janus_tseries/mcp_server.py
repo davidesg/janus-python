@@ -345,7 +345,10 @@ def run_cycle(registry: str, fuf: str = "", band: float = BAND) -> str:
     Nothing is re-estimated. Then the reports are put on record (as
     archive_service) and the pages written: SITE/index.html, the bulletin of
     each period of this run (SITE/YYYY-PP.html) and SITE/keys.html.
-    Says, per series, whether data of the estimation window were revised.
+    Says, per series, whether data of the estimation window were revised,
+    and which last data were left out for not being final (a column `flag`
+    in the CSV with `e` or `p`; `provisional = "use"` in the registry takes
+    them).
     """
     from . import cycle
     try:

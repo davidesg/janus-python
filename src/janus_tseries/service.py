@@ -264,7 +264,7 @@ def _raw(path: str) -> tuple[dict, str]:
     return raw, os.path.dirname(os.path.abspath(path))
 
 
-def _plan(path: str, here: str, work: str, s: dict):
+def _plan(path: str, here: str, work: str, s: dict, provisional: str = "skip"):
     if ("model" in s) != ("data" in s):
         raise ValueError(f"{path}: `model` and `data` go together (the series "
                          f"of {s.get('model') or s.get('data')})")
@@ -272,7 +272,7 @@ def _plan(path: str, here: str, work: str, s: dict):
         raise ValueError(f"{path}: a series with `model` and `data` has no `out`: "
                          "the cycle writes it")
     return _cycle.plan(os.path.join(here, str(s["model"])),
-                       os.path.join(here, str(s["data"])), work)
+                       os.path.join(here, str(s["data"])), work, provisional)
 
 
 def registry_plans(path: str) -> tuple[list, str]:
@@ -280,7 +280,8 @@ def registry_plans(path: str) -> tuple[list, str]:
     `model` and `data`), and the folder of the pages."""
     raw, here = _raw(path)
     work = os.path.join(here, str(raw.get("work", _cycle.WORK)))
-    return ([_plan(path, here, work, s) for c in raw.get("chapter", [])
+    return ([_plan(path, here, work, s, str(raw.get("provisional", "skip")))
+             for c in raw.get("chapter", [])
              for s in c.get("series", []) if "model" in s or "data" in s],
             os.path.join(here, str(raw.get("site", _cycle.SITE))))
 
@@ -299,7 +300,8 @@ def read_service(path: str) -> Service:
                 raise ValueError(f"{path}: {sorted(set(s) - _KEYS)} is not a key of "
                                  f"a series (they are {sorted(_KEYS)})")
             if "model" in s or "data" in s:
-                p = _plan(path, here, svc.work_root, s)
+                p = _plan(path, here, svc.work_root, s,
+                          str(raw.get("provisional", "skip")))
                 if not os.path.exists(p.out):
                     raise ValueError(f"{path}: {p.model.series} has no forecast "
                                      f"from {p.origin} yet: run the cycle")

@@ -16,6 +16,11 @@
 - janus still computes no forecast: fuf does (1.10 or later; `--fuf`,
   `$JANUS_FUF` or the PATH).
 - Registry: `model`, `data` per series; `work` and `site` at the top.
+- Data that are not final: when the CSV has a column `flag`, the last data
+  flagged `e` (estimated) or `p` (provisional) are left out and the origin is
+  the last final figure, so the forecast of an origin is made once, with
+  the datum that stays. The run says which were left out.
+  `provisional = "use"` at the top of the registry takes them.
 
 **The record by chapter and of the whole service.**
 - `Archive.pooled` and `Service.record()` (`Pooled`): several series

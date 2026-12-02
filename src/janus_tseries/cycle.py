@@ -93,9 +93,15 @@ def read_model(path: str) -> Model:
     return Model(path, name, freq, period, year, values, L, i + 1, j)
 
 
-def read_data(path: str) -> tuple[list[float], list[str]]:
-    """The series to date: (values, dates). A column of numbers, or a CSV
-    with a column `value` and, to be checked against the model, one `date`
+#: flags of a datum that is not the final figure (Eurostat: estimated,
+#: provisional)
+PROVISIONAL = ("e", "p")
+
+
+def read_data(path: str) -> tuple[list[float], list[str], list[str]]:
+    """The series to date: (values, dates, flags). A column of numbers, or a
+    CSV with a column `value`, optionally one `flag` (the status of each
+    datum) and, to be checked against the model, one `date`
     ("2026-05", "2026-5", "2026"). With dates, the data may begin before the
     model does: they are taken from its first date on."""
     with open(path, encoding="utf-8", newline="") as fh:
@@ -106,11 +112,14 @@ def read_data(path: str) -> tuple[list[float], list[str]]:
     try:
         if "value" in head:
             v, d = head.index("value"), head.index("date") if "date" in head else None
+            f = head.index("flag") if "flag" in head else None
             return ([float(r[v]) for r in rows[1:]],
-                    [r[d].strip() for r in rows[1:]] if d is not None else [])
+                    [r[d].strip() for r in rows[1:]] if d is not None else [],
+                    [r[f].strip().lower() if f < len(r) else "" for r in rows[1:]]
+                    if f is not None else [])
         if any(len(r) != 1 for r in rows):
             raise ValueError(f"{path}: several columns and none called `value`")
-        return [float(r[0]) for r in rows], []
+        return [float(r[0]) for r in rows], [], []
     except (ValueError, IndexError) as e:
         raise ValueError(f"{path}: not the data of a series ({e})") from None
 
@@ -132,6 +141,8 @@ class Plan:
     folder: str                 # WORK/YYYY-PP
     revised: int = 0            # data of the estimation window that changed
     change: float = 0.0         # the largest change
+    left_out: list[tuple[str, str]] = field(default_factory=list)
+                                # (date, flag) of the last data, not final
 
     @property
     def stem(self) -> str:
@@ -146,10 +157,21 @@ class Plan:
         return os.path.join(self.folder, self.stem + ".pdf")
 
 
-def plan(model: str, data: str, work: str) -> Plan:
-    """Where the forecast of a series from its last datum goes, and from what."""
+def plan(model: str, data: str, work: str, provisional: str = "skip") -> Plan:
+    """Where the forecast of a series from its last datum goes, and from what.
+
+    provisional: "skip" leaves out the last data that are not final (flag
+    `e` or `p`): the origin is the last final figure, so the forecast of an
+    origin is made once, with the datum that stays. "use" takes them.
+    """
+    if provisional not in ("skip", "use"):
+        raise ValueError(f"provisional = {provisional!r}: it is \"skip\" or \"use\"")
     m = read_model(model)
-    values, dates = read_data(data)
+    values, dates, flags = read_data(data)
+    out = []
+    while provisional == "skip" and flags and flags[-1] in PROVISIONAL:
+        out.insert(0, (len(values), flags.pop()))
+        values, dates = values[:-1], dates[:-1]
     E = len(m.values)
     if dates:
         try:
@@ -163,6 +185,7 @@ def plan(model: str, data: str, work: str) -> Plan:
                 raise ValueError(f"{data}: begins at {first} and has no {m.date(1)}"
                                  f", where the model of {m.series} begins") from None
             values = values[k:]
+            out = [(n - k, f) for n, f in out]
     if len(values) < E:
         raise ValueError(f"{data}: {len(values)} data from {m.date(1)}, fewer than "
                          f"the {E} of the estimation window of {model}")
@@ -170,7 +193,8 @@ def plan(model: str, data: str, work: str) -> Plan:
     tol = [1e-9 * max(1.0, abs(a)) for a in m.values]
     origin = m.date(len(values))
     return Plan(m, values, origin, os.path.join(work, _stem(origin)),
-                sum(g > t for g, t in zip(gaps, tol)), max(gaps))
+                sum(g > t for g, t in zip(gaps, tol)), max(gaps),
+                [(m.date(n), f) for n, f in out])
 
 
 def find_fuf(fuf: str = "") -> str:
@@ -238,6 +262,8 @@ class Cycle:
             n, E = len(p.values), len(p.model.values)
             L.append(f"  {p.model.series}: origin {p.origin}, {n - E} data after "
                      f"the {E} of its estimation window")
+            for d, f in p.left_out:
+                L.append(f"    {d} left out: not the final figure (flag {f})")
             if p.revised:
                 L.append(f"    REVISED: {p.revised} of the {E} data its model was "
                          f"estimated with have changed (the largest by "

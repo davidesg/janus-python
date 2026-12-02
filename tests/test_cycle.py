@@ -148,3 +148,33 @@ def test_the_tool_and_the_command(tmp_path, capsys):
     assert M.run_cycle(reg, fuf="true").startswith("NOT RUN:") and \
         "not the program fuf" in M.run_cycle(reg, fuf="true")
     assert cycle.main([str(tmp_path / "none.toml")]) == 1
+
+
+def test_the_last_data_that_are_not_final_are_left_out(tmp_path):
+    """Eurostat's flash estimate (flag e) is replaced weeks later: the origin
+    is the last final figure, unless the registry says otherwise."""
+    _service(tmp_path, 263)
+    model = str(tmp_path / "models" / "forecast_IPC_ES.inp")
+    rows = (tmp_path / "ipc.csv").read_text().splitlines()
+    flagged = (["date,value,flag"] + [r + "," for r in rows[1:-2]]
+               + [rows[-2] + ",p", rows[-1] + ",e"])
+    (tmp_path / "ipc.csv").write_text("\n".join(flagged) + "\n")
+    p = cycle.plan(model, str(tmp_path / "ipc.csv"), "w")
+    assert (p.origin, len(p.values)) == ("9/2023", 261)
+    assert p.left_out == [("10/2023", "p"), ("11/2023", "e")]
+    c = cycle.Cycle([p])
+    assert "    11/2023 left out: not the final figure (flag e)" in c.report()
+    q = cycle.plan(model, str(tmp_path / "ipc.csv"), "w", provisional="use")
+    assert (q.origin, q.left_out) == ("11/2023", [])
+    # a flag in the middle is a datum like any other
+    flagged[100] = flagged[100].rstrip(",") + ",e"
+    (tmp_path / "ipc.csv").write_text("\n".join(flagged) + "\n")
+    assert len(cycle.plan(model, str(tmp_path / "ipc.csv"), "w").values) == 261
+    with pytest.raises(ValueError, match="skip"):
+        cycle.plan(model, str(tmp_path / "ipc.csv"), "w", provisional="maybe")
+    # the registry says which
+    from janus_tseries.service import registry_plans
+    reg = tmp_path / "s.toml"
+    reg.write_text("provisional = 'use'\n" + reg.read_text())
+    (p,), _ = registry_plans(str(reg))
+    assert p.origin == "11/2023"

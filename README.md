@@ -185,7 +185,10 @@ and fuf (1.10 or later; `--fuf`, `$JANUS_FUF` or the PATH) forecasts from the
 last datum with the parameters of that file, in `work/YYYY-PP/`: its `.out`,
 which janus reads, and its page in PDF, which the bulletin links to. The
 reports go on record and the pages are written in `site/`. Nothing is
-re-estimated: a new model file is the analyst's decision.
+re-estimated: a new model file is the analyst's decision. If the CSV has a
+column `flag`, the last data that are not final (`e` estimated, `p`
+provisional) are left out, and the run says so; `provisional = "use"` at the
+top of the registry takes them.
 
 The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has eleven tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back
