@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**Fixed: a verdict that rested on a degenerate test.**
+- `diebold_mariano` gave statistics of 1e8 with p = 0 where the horizon came
+  near the number of origins (the rectangular HAC variance with h - 1 lags is
+  zero by identity there), and fell back to the iid variance, which ignores
+  the overlap, when the HAC one was not positive. `compare` counted those
+  horizons in its verdict (seen on a real case, 35 origins and 24 ahead).
+  Now there is no test under 5 independent forecasts (n / h, `N_EFF_MIN`)
+  nor with a HAC variance that is not positive; such a horizon shows its
+  ratio and "-", and the verdict rests on the tested ones, which the table
+  names. lib/fcomp (atsw-gui) holds the same rule.
+
 **The evaluation of a univariate model, by fuf.**
 - `cycle.evaluate(model, data, out)` and the tool `evaluate_univariate`: fuf
   forecasts from every origin after the estimation window, the parameters

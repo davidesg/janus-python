@@ -72,27 +72,49 @@ def t_two_sided(t: float, df: float) -> float:
     return _betainc(df / 2.0, 0.5, df / (df + t * t))
 
 
+def _spans(hs: list[int]) -> str:
+    """[1, 2, 3, 7] -> "1 to 3, 7"."""
+    out, i = [], 0
+    while i < len(hs):
+        j = i
+        while j + 1 < len(hs) and hs[j + 1] == hs[j] + 1:
+            j += 1
+        out.append(str(hs[i]) if i == j else f"{hs[i]} to {hs[j]}")
+        i = j + 1
+    return ", ".join(out)
+
+
+#: no test under this many independent forecasts (n / h). David, 2 Dec 2026,
+#: after a statistic of 1e8 at n / h < 1 on a real case; FC_NEFF_MIN in lib/fcomp
+N_EFF_MIN = 5
+
+
 def diebold_mariano(ea, eb, h: int):
     """Diebold-Mariano (HLN) on two PAIRED error sequences at horizon h, in
     the order of the origins, which is what the HAC variance needs.
 
-    Returns (stat, p), or None when n < 2 or the variance is degenerate.
+    Returns (stat, p), or None when there is no test: fewer than `N_EFF_MIN`
+    independent forecasts (n / h), or a HAC variance that is not positive.
     stat > 0: B forecasts better than A.
+
+    Forecasts h steps ahead from consecutive origins share h - 1 data. The
+    rectangular HAC with h - 1 lags goes to zero by identity as h approaches
+    n (all the autocovariances of a centred series add up to zero), and the
+    statistic explodes; and falling back to the iid variance, as this once
+    did, ignores the overlap and calls significant what is not. lib/fcomp
+    (atsw-gui) holds the same rule.
     """
     la = [x * x for x in ea]
     lb = [x * x for x in eb]
     n = len(la)
-    if n < 2 or len(lb) != n:
+    if n < 2 or len(lb) != n or n < N_EFF_MIN * h:
         return None
     d = [x - y for x, y in zip(la, lb)]
     dbar = sum(d) / n
     dc = [x - dbar for x in d]
     lrv = sum(x * x for x in dc) / n
-    l0 = lrv
     for k in range(1, min(h, n)):
         lrv += 2.0 * sum(dc[i] * dc[i - k] for i in range(k, n)) / n
-    if lrv <= 0.0:                     # degenerate: fall back to the iid one
-        lrv = l0
     if lrv <= 0.0:
         return None
     stat = dbar / math.sqrt(lrv / n)
@@ -172,11 +194,13 @@ class Comparison:
              f"{self.origins} origins in common.",
              "",
              f"{'h':>4}{'n':>5}{'n_eff':>7}{'RMSE ' + a:>{w}}{'RMSE ' + b:>{w}}"
-             f"{'ratio':>8}{'DM':>8}{'p':>8}  reading"]
+             f"{'ratio':>8}{'DM':>9}{'p':>8}  reading"]
         for H in self.horizons:
-            dm = f"{H.dm:8.2f}{H.p:8.4f}" if H.dm is not None else f"{'-':>8}{'-':>8}"
+            tested = H.dm is not None
+            dm = f"{H.dm:9.2f}{H.p:8.4f}" if tested else f"{'-':>9}{'-':>8}"
             L.append(f"{H.h:>4}{H.n:>5}{H.n_eff:>7.1f}{H.rmse_a:>{w}.6f}"
-                     f"{H.rmse_b:>{w}.6f}{H.ratio:>8.3f}{dm}  {H.reading(alpha, material)}")
+                     f"{H.rmse_b:>{w}.6f}{H.ratio:>8.3f}{dm}  "
+                     + (H.reading(alpha, material) if tested else "-"))
         v = self.verdict(alpha, material)
         L += ["", {
             "improves": f"{b} forecasts better than {a} out of sample: it is kept.",
@@ -193,12 +217,19 @@ class Comparison:
         if small:
             L.append(f"Significant but under {100 * material:g} % of RMSE, so not "
                      f"a difference: h = {', '.join(map(str, small))}.")
-        thin = [H.h for H in self.horizons if H.n_eff < 5.0]
+        thin = [H.h for H in self.horizons if H.n_eff < N_EFF_MIN]
+        tested = [H.h for H in self.horizons if H.dm is not None]
         if thin:
-            L.append(f"With n_eff below 5 (h = {thin[0]}"
-                     + (f" to {thin[-1]}" if len(thin) > 1 else "") + ") the ratio "
-                     "and its sign hold, but p rests on very few independent "
-                     "forecasts.")
+            L.append(f"No test with n_eff below {N_EFF_MIN} (h = {thin[0]}"
+                     + (f" to {thin[-1]}" if len(thin) > 1 else "") + "): too few "
+                     "independent forecasts. The ratio is shown; the verdict "
+                     + (f"rests on h = {_spans(tested)}." if tested
+                        else "has no horizon to rest on: more origins are needed."))
+        flat = [H.h for H in self.horizons if H.dm is None
+                and H.n_eff >= N_EFF_MIN and H.ratio != 1.0]
+        if flat:
+            L.append(f"No test at h = {_spans(flat)}: the long-run variance of "
+                     "the difference does not come out positive there.")
         if self.dropped_a or self.dropped_b:
             L.append(f"Left out, with no pair or no outcome: {self.dropped_a} "
                      f"rows of {a}, {self.dropped_b} of {b}.")

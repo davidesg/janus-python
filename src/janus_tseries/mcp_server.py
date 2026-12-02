@@ -50,7 +50,11 @@ With more than two models, compare_models puts them side by side against the
 simplest. When the files carry no outcomes (drvarma) give the data of the
 series in `actuals`.
 Read the table to the user as it is: the ratio and its sign hold at every
-horizon; p is strong at short horizons and weak where n_eff is small. Run it
+horizon. There is a test only where there are at least 5 independent
+forecasts (n_eff = n / h, since forecasts h ahead from consecutive origins
+overlap); elsewhere the table shows the ratio and "-", and the verdict rests
+on the tested horizons alone, as its last lines say. Do not read a verdict
+into the untested ones: say that more origins are needed. Run it
 on more than one hold-out when the data allow: a verdict that changes sign
 between periods IS the finding.
 

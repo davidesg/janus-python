@@ -170,3 +170,37 @@ def test_no_outcomes_at_all_asks_for_the_data():
     a, b = _named("X", "drvarma"), _named("X", "drvarma")
     with pytest.raises(NotComparable, match="give the file of the series"):
         compare(a, b, "X")
+
+
+def test_no_test_without_enough_independent_forecasts():
+    """EA_HICP, 2 Dec 2026: 35 origins, 24 ahead. With h near n the HAC
+    variance is zero by identity and DM came out at 1e8 with p = 0; a
+    negative one fell back to the iid variance. The verdict rested on those."""
+    import math
+    from janus_tseries import Evaluation, Row, compare, diebold_mariano
+    from janus_tseries.compare import N_EFF_MIN
+    ea = [math.sin(0.7 * k) + 0.3 * math.cos(2.1 * k) for k in range(40)]
+    eb = [0.9 * math.sin(0.7 * k + 0.4) - 0.2 * math.cos(1.3 * k) for k in range(40)]
+    assert N_EFF_MIN == 5
+    assert diebold_mariano(ea[:18], eb[:18], 18) is None        # n / h = 1
+    assert diebold_mariano(ea[:18], eb[:18], 19) is None        # h > n
+    assert diebold_mariano(ea[:39], eb[:39], 8) is None         # 39 / 8 < 5
+    stat, p = diebold_mariano(ea, eb, 1)
+    assert abs(stat) < 50 and 0.0 <= p <= 1.0
+    # a whole comparison: 35 origins, each with what has come of 24 ahead
+    def ev(err):
+        return Evaluation([Row("Y", g, h, 0.0, -err[(g + 3 * h) % 40] * math.sqrt(h))
+                           for g in range(1, 36) for h in range(1, 25) if g + h <= 36])
+    c = compare(ev(ea), ev(eb), "Y")
+    for H in c.horizons:
+        assert (H.dm is None) == (H.n < 5 * H.h) or H.dm is None
+        assert H.dm is None or abs(H.dm) < 50
+        if H.n < 5 * H.h:
+            assert H.dm is None and H.reading() == "same"
+    t = c.table()
+    assert "No test with n_eff below 5 (h = 7 to 24)" in t
+    assert "the verdict rests on h = " in t
+    # and with too few origins for any horizon but the first ones
+    few = Evaluation([r for r in ev(ea).rows if r.origin > 32])
+    few_b = Evaluation([r for r in ev(eb).rows if r.origin > 32])
+    assert "no horizon to rest on" in compare(few, few_b, "Y").table()
