@@ -178,3 +178,28 @@ def test_the_last_data_that_are_not_final_are_left_out(tmp_path):
     reg.write_text("provisional = 'use'\n" + reg.read_text())
     (p,), _ = registry_plans(str(reg))
     assert p.origin == "11/2023"
+
+
+@needs_fuf
+def test_the_evaluation_of_a_univariate_model_by_fuf(tmp_path):
+    from janus_tseries import compare, read_evaluation
+    _service(tmp_path, 263)
+    model = str(tmp_path / "models" / "forecast_IPC_ES.inp")
+    out = str(tmp_path / "ev.csv")
+    assert cycle.evaluate(model, str(tmp_path / "ipc.csv"), out) == (
+        "IPC_ES", E, 12, sum(range(1, 13)))
+    ev = read_evaluation(out)
+    assert (ev.source, ev.series) == ("fuf", ["IPC_ES"])
+    assert sorted({r.origin for r in ev.rows}) == list(range(E, 263))
+    # the last origin with an outcome: its forecast is that of the cycle's report
+    c = cycle.run(_service(tmp_path, 262))
+    rep, = read_reports(c.plans[0].out)
+    last, = [r for r in ev.rows if r.origin == 262]
+    assert last.horizon == 1 and last.forecast == rep.forecasts[0].level
+    assert last.actual == cycle.read_model(MODEL).values[262]
+    # an evaluation like the others: compared with itself, no difference
+    k = compare(ev, ev, "IPC_ES")
+    assert all(h.ratio == 1.0 for h in k.horizons)
+    t = M.evaluate_univariate(model, str(tmp_path / "ipc.csv"), out)
+    assert t.startswith("IPC_ES: 11 origins after the 251 data") and "66 forecasts" in t  # 262 data now
+    assert M.evaluate_univariate(model, "nowhere.csv", out).startswith("NOT RUN")

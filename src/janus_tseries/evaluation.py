@@ -6,6 +6,8 @@ rolled forward. Three files carry it:
 
 * drtran `-C FILE` (C and port):   origin,horizon,actual,forecast,error
 * drvec `<base>.recursive` (C and port): origin,h,series,actual,forecast,error
+* fuf, origin by origin (`cycle.evaluate`, tool `evaluate_univariate`): the
+  shape of drvec, under a first line `# fuf, rolling origin: ...`
 * drvarma `NAME.recursive` (C and port): text, `origin series horizon level`,
   the forecast only: the actual values are taken from another evaluation of
   the same series (`compare` does it) or given by the caller (`with_actuals`).
@@ -43,7 +45,7 @@ class Row:
 @dataclass
 class Evaluation:
     rows: list[Row] = field(default_factory=list)
-    source: str = ""     # "drtran" | "drvec" | "drvarma"
+    source: str = ""     # "drtran" | "drvec" | "drvarma" | "fuf"
     path: str = ""
 
     @property
@@ -105,7 +107,7 @@ def read_evaluation(path: str, series: str = "") -> Evaluation:
                 ev.rows.append(Row(series or "Y", _origin(path, t[0]), int(t[1]),
                                    float(t[2]), float(t[3])))
     elif head.replace(" ", "") == "origin,h,series,actual,forecast,error":
-        ev.source = "drvec"
+        ev.source = "fuf" if lines[0].startswith("# fuf") else "drvec"
         for l in lines:
             t = l.split(",")
             if len(t) == 6 and t[1].strip().isdigit() and _num(t[3]) is not None:

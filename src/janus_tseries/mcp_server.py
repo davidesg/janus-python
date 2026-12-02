@@ -35,6 +35,9 @@ better fit in sample is necessary and not sufficient. The two evaluations
 must be of the same series, with the same estimation window, the parameters
 held and the origin rolled: the yardstick A first, the model under test B
 second. Each engine writes its evaluation so:
+  fuf     a UNIVARIATE model: the tool evaluate_univariate (fuf from every
+          origin, parameters held). Its input is fuf's file of the
+          estimation window: `fue NAME -f H` on the first E data.
   drtran  Y.pre X.pre [-0 | -b -r -s] -estwin E -f H -C FILE.csv
   drvarma Y1.pre Y2.pre ... p q [-diagcov] -forecast H -estwin E -o NAME
           -> NAME.recursive (it has no outcomes: janus takes them from the
@@ -329,6 +332,32 @@ def bulletin_page(registry: str, folder: str, band: float = BAND,
     return "\n".join(L)
 
 
+def evaluate_univariate(model: str, data: str, out: str, fuf: str = "",
+                        provisional: str = "skip") -> str:
+    """The out-of-sample evaluation of a UNIVARIATE model, by fuf.
+
+    model: the input file of fuf that `fue NAME -f H` wrote on the estimation
+    window (E data): its parameters and innovation variance are held. data:
+    the series to date (a column of numbers, or a CSV with `date` and
+    `value`). out: the file to write.
+
+    fuf forecasts H ahead from every origin E, E + 1, ... and each forecast
+    is set against the datum that came. The file written is an evaluation
+    like those of the other engines: give it to compare_forecasts or
+    compare_models (two univariate models of one series, or the univariate
+    yardstick of a transfer function or a system). This is how a univariate
+    model is evaluated: not with drtran and a copy of the series, nor with a
+    system of one series.
+    """
+    from . import cycle
+    try:
+        name, E, origins, rows = cycle.evaluate(model, data, out, fuf, provisional)
+    except (OSError, ValueError) as e:
+        return f"NOT RUN: {e}"
+    return (f"{name}: {origins} origins after the {E} data of the estimation "
+            f"window, {rows} forecasts with their outcome. Written: {out}")
+
+
 def run_cycle(registry: str, fuf: str = "", band: float = BAND) -> str:
     """One run of the cycle of a service: call it whenever a figure arrives.
 
@@ -466,6 +495,7 @@ def main() -> None:
     server.tool()(tracking_history)
     server.tool()(service_bulletin)
     server.tool()(bulletin_page)
+    server.tool()(evaluate_univariate)
     server.tool()(run_cycle)
     server.tool()(archive_service)
     server.tool()(service_record)

@@ -190,11 +190,11 @@ column `flag`, the last data that are not final (`e` estimated, `p`
 provisional) are left out, and the run says so; `provisional = "use"` at the
 top of the registry takes them.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has eleven tools:
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has twelve tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back
 the FORECAST REPORT of any engine's `.out`, `summary_table`,
 `tracking_table`, `tracking_history`, `service_bulletin`, `bulletin_page`,
-`run_cycle`, `archive_service`
+`evaluate_univariate`, `run_cycle`, `archive_service`
 and `service_record`.
 
 The bulletin is also a page of HTML (`Service.html`, `Service.write_html`,

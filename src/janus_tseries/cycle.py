@@ -247,6 +247,51 @@ def forecast(p: Plan, fuf: str) -> None:
                          f"({last[0].strip()})")
 
 
+def evaluate(model: str, data: str, out: str, fuf: str = "",
+             provisional: str = "skip") -> tuple[str, int, int, int]:
+    """The rolling-origin evaluation of a univariate model, by fuf.
+
+    The model file holds the parameters of its estimation window (E data).
+    fuf forecasts from every origin E, E + 1, ... up to the datum before the
+    last, the parameters held, and each forecast is set against the datum
+    that came. Written to `out` as
+
+        # fuf, rolling origin: SERIES, estwin=E
+        origin,h,series,actual,forecast,error
+
+    (origin: the observation number of the last datum used; error: observed
+    minus forecast), which `read_evaluation` reads and `compare` sets against
+    the evaluation of any other model of the series. The forecasts are those
+    of fuf's table: four decimals. Returns (series, E, origins, rows).
+    """
+    import tempfile
+    from .report import read_reports
+    exe = find_fuf(fuf)
+    with tempfile.TemporaryDirectory() as tmp:
+        p = plan(model, data, tmp, provisional)
+        m, values, E = p.model, p.values, len(p.model.values)
+        if len(values) <= E:
+            raise ValueError(f"{data}: no datum after the {E} of the estimation "
+                             "window: nothing to evaluate")
+        rows = []
+        for g in range(E, len(values)):
+            q = Plan(m, values[:g], m.date(g), tmp)
+            forecast(q, exe)
+            rep = next(r for r in read_reports(q.out) if r.series == m.series)
+            if rep.origin.strip() != m.date(g):
+                raise ValueError(f"{m.series}: fuf forecast from {rep.origin.strip()}"
+                                 f", not from {m.date(g)}")
+            for h, l in enumerate(rep.forecasts, 1):
+                if g + h <= len(values):
+                    a = values[g + h - 1]
+                    rows.append(f"{g},{h},{m.series},{a!r},{l.level!r},"
+                                f"{a - l.level:.6g}")
+    with open(out, "w", encoding="utf-8") as fh:
+        fh.write(f"# fuf, rolling origin: {m.series}, estwin={E}\n"
+                 "origin,h,series,actual,forecast,error\n" + "\n".join(rows) + "\n")
+    return m.series, E, len(values) - E, len(rows)
+
+
 @dataclass
 class Cycle:
     """What a run of the cycle did."""

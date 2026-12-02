@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**The evaluation of a univariate model, by fuf.**
+- `cycle.evaluate(model, data, out)` and the tool `evaluate_univariate`: fuf
+  forecasts from every origin after the estimation window, the parameters
+  of the model file held, and each forecast is set against the datum that
+  came. The file written is an evaluation like those of the other engines
+  (`read_evaluation` reads it, source "fuf"; `compare` takes it). A
+  univariate model is evaluated by fuf, not by drtran with a copy of the
+  series nor by a system of one series.
+
 **The cycle of a service.**
 - `cycle.run(registry)`, the command `janus-cycle REGISTRY` and the tool
   `run_cycle`: what is done each time a figure arrives, in one call. Each
