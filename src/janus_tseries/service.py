@@ -31,10 +31,11 @@ and, at the top, optionally where the service keeps its record:
 and what the cycle does with the last data that are not final (a column
 `flag` in `data`):
 
-    provisional = "track"             # the default: no forecast is made from
-                                      # them, and they are tracked as advance
-                                      # figures; "skip" leaves them out,
-                                      # "use" takes them as data
+    provisional = "track"             # the default: a provisional edition
+                                      # with them, next to the definitive
+                                      # one of the last final figure;
+                                      # "skip" leaves them out, "use" takes
+                                      # them as data like the others
 
 janus reads the FORECAST REPORT of each and writes the bulletin of the origin:
 per chapter, the tracking of the last datum and the summary table. As text
@@ -73,6 +74,8 @@ class Entry:
     report: ForecastReport | None = None
     advance: list[Advance] = field(default_factory=list)
     advance_report: ForecastReport | None = None    # of the run that took them
+    advance_page: str = ""      # the page fuf drew in that run
+    flag: str = ""              # of its last datum: a provisional edition
 
     @property
     def name(self) -> str:
@@ -85,12 +88,13 @@ class Chapter:
     entries: list[Entry] = field(default_factory=list)
 
     def summary(self) -> Summary:
-        return Summary(self.title, [summary_row(e.report, e.title, e.comments)
+        return Summary(self.title, [replace(summary_row(e.report, e.title,
+                                                        e.comments), flag=e.flag)
                                     for e in self.entries])
 
     def tracking(self, band: float = BAND) -> Tracking:
         return Tracking(self.title, [replace(track(e.report, e.title),
-                                             advance=e.advance)
+                                             advance=e.advance, flag=e.flag)
                                      for e in self.entries], band)
 
 
@@ -112,6 +116,8 @@ class Service:
     archive_root: str = ""
     work_root: str = ""         # where the cycle works, a folder per origin
     period: str = ""            # set when put together from the archive
+    edition: str = ""           # the flag of a provisional edition
+    definitive: str = ""        # and the origin of the last definitive one
     missing: list[tuple[str, str, str]] = field(default_factory=list)
 
     def _root(self, root: str) -> str:
@@ -132,6 +138,30 @@ class Service:
     @property
     def complete(self) -> bool:
         return not self.missing
+
+    def provisional(self) -> "Service | None":
+        """The provisional edition: the service with its advance figures.
+
+        A service says what it expects when a figure arrives, final or not.
+        Each series with an advance figure is here with the forecast made
+        from it (the report of the run that took it), its date marked with
+        the flag; the others as they are. It is another edition, not a
+        replacement: the definitive one is made with the final figure, and
+        only that one enters the record. None when no figure is in advance.
+        """
+        if not self.advances():
+            return None
+        last = max((a for c in self.chapters for e in c.entries for a in e.advance),
+                   key=lambda a: _key(a.date))
+        svc = Service(self.name, path=self.path, archive_root=self.archive_root,
+                      work_root=self.work_root, edition=last.flag,
+                      definitive=max(self.origins(), key=_key))
+        for c in self.chapters:
+            svc.chapters.append(Chapter(c.title, [
+                replace(e, report=e.advance_report, advance=[], advance_report=None,
+                        flag=e.advance[-1].flag, page=e.advance_page)
+                if e.advance else e for e in c.entries]))
+        return svc
 
     def at(self, period: str, root: str = "") -> "Service":
         """The service at one period, put together from the archive.
@@ -190,6 +220,13 @@ class Service:
         adv = [(e.series, e.advance[-1].date, e.advance[-1].flag,
                 keep_advance(root, e.advance_report, e.advance[-1].flag))
                for c in self.chapters for e in c.entries if e.advance]
+        prov = self.provisional()
+        if prov is not None:
+            q = max(prov.origins(), key=_key)
+            bulletins.append((f"{q} {prov.edition}", "provisional edition, "
+                              + ("kept" if keep_bulletin(root, q, prov.bulletin(band),
+                                                         prov.edition)
+                                 else "already on record")))
         return Archived(done, bulletins, adv)
 
     def record(self, root: str = "", band: float = BAND) -> list:
@@ -246,8 +283,15 @@ class Service:
             L += [""]
         else:
             L += ["Forecast origin: " + (o[0] if len(o) == 1 else ", ".join(o)
-                                         + "  (the series do NOT share one origin)"),
-                  ""]
+                                         + "  (the series do NOT share one origin)")
+                  + (f" {self.edition}" if self.edition and len(o) == 1 else "")]
+            if self.edition:
+                k = sum(bool(e.flag) for c in self.chapters for e in c.entries)
+                L += [f"PROVISIONAL EDITION: the last figure of {k} series is not "
+                      f"final (a letter next to its date: {_flags()}). The "
+                      "definitive edition follows with the final figure; the "
+                      f"last one is that of {self.definitive}."]
+            L += [""]
         s = self.signals(band)
         L += [f"SIGNALS: {len(s)} last datum beyond {band:g} SD" if len(s) == 1
               else f"SIGNALS: {len(s)} last data beyond {band:g} SD"]
@@ -282,6 +326,11 @@ class Service:
                    name: str = "") -> tuple[str, str]:
         """Write the bulletin and the page of keys in `folder`; their paths."""
         return _page.write(self, folder, band, name)
+
+
+def _flags() -> str:
+    from .tracking import FLAGS
+    return ", ".join(f"{f}, {s}" for f, s in FLAGS.items())
 
 
 _KEYS = {"out", "series", "title", "unit", "source", "comments", "page", "model",
@@ -370,6 +419,8 @@ def read_service(path: str) -> Service:
                                      f"in {p.advance_out}")
                 e.advance = advances(e.advance_report, p.left_out,
                                      track(e.report).sd)
+                if os.path.exists(p.advance_page):
+                    e.advance_page = p.advance_page
             ch.entries.append(e)
         if not ch.entries:
             raise ValueError(f"{path}: the chapter {ch.title!r} has no series")

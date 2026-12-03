@@ -61,6 +61,7 @@ class SummaryRow:
     p_plus: int | None
     title: str = ""
     comments: str = ""
+    flag: str = ""              # of its origin, when that figure is not final
 
 
 def _year_end(l: Line, freq: int) -> YearEnd | None:
@@ -115,7 +116,7 @@ class Summary:
              "above the last observed one.", "", head, "-" * len(head)]
         for r in self.rows:
             p = f"{r.p_plus:>3}" if r.p_plus is not None else f"{'-':>3}"
-            L.append((f"{r.title or r.series:<{name}}  {r.origin.strip():>8}  "
+            L.append((f"{r.title or r.series:<{name}}  {r.origin.strip() + r.flag:>8}  "
                       + "".join(cell(r, y) for y in years) + f"{p}  {r.comments}").rstrip())
         return "\n".join(L)
 

@@ -65,9 +65,9 @@ The reader is the reader of the economic press, not the specialist.
       quarterly series never has the origin of a month).
 - [ ] The one-line report of random walks, the annual macro table, the mark of
       a provisional datum on fuf's own page (the bulletin marks it: the cycle
-      tracks the advance figures and forecasts from the last final one).
-      And the record of the advance figures against the final ones (the
-      revisions). Out of scope until the rest runs.
+      issues a provisional edition with the advance figures and the
+      definitive one with the final). And the record of the provisional
+      editions against the definitive ones (what the revisions cost). Out of scope until the rest runs.
 
 ### What is missing, outside janus
 

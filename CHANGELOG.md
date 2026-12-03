@@ -2,17 +2,24 @@
 
 ## Unreleased
 
-**Advance figures are tracked.**
+**Advance figures: a provisional edition next to the definitive one.**
 - A last datum that is not final (flag `e` or `p` in the data: Eurostat's
-  flash estimate) was left out by the cycle. Now it is tracked, and only
-  tracked: the forecast origin stays at the last final figure, fuf is run
-  once more with the advance figure (`work/YYYY-PP/advance/`) and its
-  one-step error is read from there. The bulletin shows it under its series
-  with the flag next to the date, in a box of its own, and the page of keys
-  explains it. The run is kept apart in the archive
-  (`SERIES/advance/YYYY-PP.e.out`, the first issued stays); the record of
-  the service does not read it. `provisional = "track"` is the default of a
-  registry now; "skip" (the default before) and "use" remain.
+  flash estimate) was left out by the cycle. Now the service speaks when it
+  arrives, and again when the final figure does. fuf is run twice: from the
+  last final figure (the definitive edition of that origin, as before) and
+  with the advance figure after it (`work/YYYY-PP/advance/`).
+- The provisional edition (`Service.provisional`) is the bulletin of the
+  second run: forecasts from the advance figure, its flag next to every
+  date that is not final. It is the page of now (`site/index.html`) and is
+  kept under its own name (`site/YYYY-PP.e.html`,
+  `ARCHIVE/bulletins/YYYY-PP.e.txt`, `ARCHIVE/SERIES/advance/YYYY-PP.e.out`;
+  the first issued stays).
+- The definitive edition shows each advance figure under its series, against
+  the forecast one step before it. The record of the service is made of
+  definitive editions only: nothing forecast from a figure that will change
+  is judged as if it were final.
+- `provisional = "track"` is the default of a registry now; "skip" (the
+  default before) and "use" remain.
 
 **Fixed: a verdict that rested on a degenerate test.**
 - `diebold_mariano` gave statistics of 1e8 with p = 0 where the horizon came

@@ -206,9 +206,11 @@ def test_the_evaluation_of_a_univariate_model_by_fuf(tmp_path):
 
 
 @needs_fuf
-def test_an_advance_figure_is_tracked_and_nothing_is_forecast_from_it(tmp_path):
-    """The flash estimate of a month: its one-step error next to the last
-    final one, with the flag by its date; the origin stays where it was."""
+def test_an_advance_figure_gives_a_provisional_edition_next_to_the_definitive(tmp_path):
+    """The flash estimate of a month: the service speaks (a provisional
+    edition, forecasts from the flash, the flag by its date) and the
+    definitive edition of the origin before stays as it was, with the
+    advance figure tracked; the final figure brings the definitive one."""
     import math
     reg = _service(tmp_path, 263)
     rows = (tmp_path / "ipc.csv").read_text().splitlines()
@@ -238,8 +240,30 @@ def test_an_advance_figure_is_tracked_and_nothing_is_forecast_from_it(tmp_path):
     text = svc.bulletin()
     assert "ADVANCE FIGURES: 1 not final" in text and "11/2023e" in text
     assert "advance figure (estimated), not final" in text
-    page = open(c.pages[0]).read()
+    # the pages: the provisional edition is the bulletin of now, and it is
+    # kept under its own name; the definitive one of the origin before, too
+    assert [os.path.basename(q) for q in c.pages] == [
+        "index.html", "2023-11.e.html", "2023-10.html", "keys.html"]
+    prov = svc.provisional()
+    assert (prov.edition, prov.definitive, prov.origins()) == ("e", "10/2023",
+                                                               ["11/2023"])
+    q, = prov.chapters[0].entries
+    assert q.report is e.advance_report and q.flag == "e" and not q.advance
+    assert q.page.endswith(os.path.join("2023-10", "advance", "forecast_IPC_ES.pdf"))
+    ptext = prov.bulletin()
+    assert "PROVISIONAL EDITION: the last figure of 1 series is not final" in ptext
+    assert "11/2023e" in ptext and "ADVANCE FIGURES" not in ptext
+    assert prov.provisional() is None
+    index = open(c.pages[0]).read()
+    assert open(c.pages[1]).read() == index
+    assert "<h3>Provisional edition</h3>" in index and 'href="2023-10.html"' in index
+    assert "<td>11/2023 e</td>" in index
+    assert "Bulletin of 11/2023 e: provisional edition, kept" in out
+    assert (tmp_path / "kept" / "bulletins" / "2023-11.e.txt").read_text() == \
+        ptext + "\n"
+    page = open(c.pages[2]).read()
     assert "<td>11/2023 e</td>" in page and "Advance figures: 1 not final" in page
+    assert "Provisional edition</h3>" not in page
     assert "Advance figure" in open(os.path.join(os.path.dirname(c.pages[0]),
                                                  "keys.html")).read()
     kept = tmp_path / "kept" / "IPC_ES" / "advance" / "2023-11.e.out"
@@ -257,6 +281,12 @@ def test_an_advance_figure_is_tracked_and_nothing_is_forecast_from_it(tmp_path):
     assert (c.plans[0].origin, c.plans[0].track, c.advances) == ("11/2023", False, [])
     assert "ADVANCE" not in read_service(reg).bulletin()
     assert kept.read_text() == first
+    assert [os.path.basename(q) for q in c.pages] == [
+        "index.html", "2023-11.html", "keys.html"]
+    assert "Provisional edition" not in open(c.pages[0]).read()
+    assert "Bulletin of 11/2023: kept" in c.report()
+    assert sorted(os.listdir(tmp_path / "kept" / "bulletins")) == [
+        "2023-10.txt", "2023-11.e.txt", "2023-11.txt"]
     # the bulletin of the period before, from the archive, shows none either
     assert "ADVANCE" not in read_service(reg).at("10/2023").bulletin()
     # "skip" leaves it out and tracks nothing

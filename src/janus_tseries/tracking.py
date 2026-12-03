@@ -71,6 +71,7 @@ class Track:
     data: list[Datum] = field(default_factory=list)
     title: str = ""
     advance: list[Advance] = field(default_factory=list)
+    flag: str = ""              # of its last datum, when it is not final
 
     @property
     def last(self) -> Datum:
@@ -215,7 +216,7 @@ class Tracking:
         for t in self.tracks:
             d = t.last
             before = [x for x in t.data[:-1] if x.abnormal(self.band)]
-            L.append((f"{t.title or t.series:<{name}}  {d.date:>8}{d.err:>10.4f}"
+            L.append((f"{t.title or t.series:<{name}}  {d.date + t.flag:>8}{d.err:>10.4f}"
                       f"{t.sd:>10.4f}{d.z:>8.2f} {'*' if d.abnormal(self.band) else ' '}"
                       f"   {len(before)} of {len(t.data) - 1}"
                       + ("".join(f"  {x.date} ({x.z:+.1f})" for x in before))).rstrip())

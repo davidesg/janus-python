@@ -117,7 +117,18 @@ def bulletin(svc, band: float = BAND, folder: str = "") -> str:
         o = svc.origins()
         B.append('<p class="origin">Forecast origin: '
                  + (_e(o[0]) if len(o) == 1 else _e(", ".join(o))
-                    + " (the series do NOT share one origin)") + "</p>")
+                    + " (the series do NOT share one origin)")
+                 + (f" {_e(svc.edition)}" if svc.edition and len(o) == 1 else "")
+                 + "</p>")
+        if svc.edition:
+            from .archive import _stem
+            k = sum(bool(e.flag) for c in svc.chapters for e in c.entries)
+            B += ['<div class="box">', "<h3>Provisional edition</h3>",
+                  f"<p>The last figure of {k} series is not final (a letter next "
+                  "to its date: " + ", ".join(f"{f}, {s}" for f, s in FLAGS.items())
+                  + "). The definitive edition follows with the final figure; "
+                  f'the last one is that of <a href="{_stem(svc.definitive)}.html">'
+                  f"{_e(svc.definitive)}</a>.</p>", "</div>"]
 
     where = {(c.title, e.name): _anchor(i, e.series)
              for i, c in enumerate(svc.chapters) for e in c.entries}
@@ -136,8 +147,9 @@ def bulletin(svc, band: float = BAND, folder: str = "") -> str:
         k = sum(abs(z) > band for *_, z in a)
         B += [f'<div class="box{" signal" if k else ""}">',
               f"<h3>Advance figures: {len(a)} not final, {k} beyond {band:g} SD</h3>",
-              "<p>Each against the forecast made one period before it. No "
-              "forecast is made from an advance figure.</p>", "<ul>"]
+              "<p>Each against the forecast made one period before it. "
+              "The forecasts made from them are in the provisional edition.</p>",
+              "<ul>"]
         B += [f'<li>{_e(ch)}: <a href="#{where[ch, name]}">{_e(name)}</a>, '
               f"{_e(d)} {_e(f)} ({z:+.1f} SD)</li>" for ch, name, d, f, z in a]
         B += ["</ul>", "</div>"]
@@ -180,7 +192,8 @@ def _tracking(k, band: float) -> list[str]:
         d = t.last
         before = [x for x in t.data[:-1] if x.abnormal(band)]
         L.append(f'<tr{" class=signal" if d.abnormal(band) else ""}>'
-                 f"<td>{_e(t.title or t.series)}</td><td>{_e(d.date)}</td>"
+                 f"<td>{_e(t.title or t.series)}</td><td>{_e(d.date)}"
+                 + (f" {_e(t.flag)}" if t.flag else "") + "</td>"
                  f"<td>{d.err:.4f}</td><td>{t.sd:.4f}</td>"
                  f'<td class="z">{d.z:+.2f}</td><td class="text">'
                  f"{len(before)} of {len(t.data) - 1}"
@@ -193,7 +206,7 @@ def _tracking(k, band: float) -> list[str]:
                      f'<td class="z">{a.z:+.2f}</td><td class="text">'
                      f"advance figure ({_e(a.status)}), not final</td></tr>")
     L += ["</tbody>", "</table>", "</div>"]
-    if any(t.advance for t in k.tracks):
+    if any(t.advance or t.flag for t in k.tracks):
         L.append('<p class="note">A letter next to a date marks a figure that is '
                  "not final: " + ", ".join(f"{f}, {s}" for f, s in FLAGS.items())
                  + ".</p>")
@@ -224,7 +237,8 @@ def _summary(s) -> list[str]:
                 cells.append(f"<td>{e.value:.2f}</td>")
             else:
                 cells.append(f'<td class="fc">{e.value:.2f} ({e.sd:.2f})</td>')
-        L.append(f"<tr><td>{_e(r.title or r.series)}</td><td>{_e(r.origin.strip())}</td>"
+        L.append(f"<tr><td>{_e(r.title or r.series)}</td><td>{_e(r.origin.strip())}"
+                 + (f" {_e(r.flag)}" if r.flag else "") + "</td>"
                  + "".join(cells)
                  + f"<td>{r.p_plus if r.p_plus is not None else '-'}</td>"
                  f'<td class="text">{_e(r.comments)}</td></tr>')
@@ -296,8 +310,12 @@ def keys(band: float = BAND, index: str = "") -> str:
          "which will replace it some weeks later. It is shown with a letter "
          "next to its date (" + ", ".join(f"{f}: {s}" for f, s in FLAGS.items())
          + ") and measured against its forecast like any other, to say at "
-         "once whether it is abnormal. No forecast is made from it: the "
-         "forecast origin is the last final figure.</dd>",
+         "once whether it is abnormal.</dd>",
+         "<dt>Provisional edition</dt>",
+         "<dd>The bulletin issued when an advance figure arrives, with the "
+         "forecasts made from it. The definitive edition of the same period "
+         "follows with the final figure, and is the one the service is judged "
+         "by; the provisional one stays as it was issued.</dd>",
          "<dt>Partial bulletin</dt>",
          "<dd>The figures of one period are published on different days. Until "
          "the last arrives the bulletin of that period is partial, and lists "

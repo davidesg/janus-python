@@ -20,11 +20,14 @@ of the analyst, made by writing a new model file.
 The work of each origin is kept apart, WORK/YYYY-PP/: fuf's input, its
 `.out` (what janus reads) and its page (`.pdf`).
 
-A last datum that is not the final figure (a flash estimate) is no forecast
-origin: the forecasts of the service are made from the last final figure.
-It is TRACKED: fuf is run once more with it, in WORK/YYYY-PP/advance/, and
-janus reads there the one-step error of the advance figure, which the
-bulletin shows with the flag of the source next to its date.
+A last datum that is not the final figure (a flash estimate) gives a
+PROVISIONAL EDITION, next to the definitive one. fuf is run twice: from the
+last final figure (the definitive edition of that origin, the one on
+record) and, in WORK/YYYY-PP/advance/, with the advance figure after it.
+The second run is the service speaking when the figure arrives: its
+bulletin, with the flag of the source next to the date. When the final
+figure comes, the definitive edition of that period is made from it, and
+the provisional one stays as it was issued.
 """
 from __future__ import annotations
 
@@ -171,6 +174,10 @@ class Plan:
         """fuf's `.out` of the run with the advance figures: read for their
         one-step errors only."""
         return os.path.join(self.folder, ADVANCE, self.stem + ".out")
+
+    @property
+    def advance_page(self) -> str:
+        return os.path.join(self.folder, ADVANCE, self.stem + ".pdf")
 
 
 def plan(model: str, data: str, work: str, provisional: str = "skip") -> Plan:
@@ -406,10 +413,21 @@ def run(registry: str, fuf: str = "", band: float = BAND) -> Cycle:
             c.archived = svc.archive(band=band)
         except ValueError as e:
             c.refused = str(e)
-    c.pages = list(svc.write_html(site, band))
+    prov = svc.provisional()
+    if prov is None:
+        c.pages = list(svc.write_html(site, band))
+    else:                       # the service speaks with the advance figures:
+        q = max(prov.origins(), key=lambda d: _stem(d))     # that is its page
+        c.pages = list(prov.write_html(site, band))
+        c.pages.insert(1, prov.write_html(
+            site, band, f"{_stem(q)}.{prov.edition}.html")[0])
+        c.pages.insert(2, svc.write_html(site, band,
+                                         _stem(prov.definitive) + ".html")[0])
     if c.archived is not None:
         for q in periods:
-            c.pages.insert(1, svc.at(q).write_html(site, band)[0])
+            page = svc.at(q).write_html(site, band)[0]
+            if page not in c.pages:
+                c.pages.insert(1, page)
     return c
 
 

@@ -381,12 +381,17 @@ def run_cycle(registry: str, fuf: str = "", band: float = BAND) -> str:
     Says, per series, whether data of the estimation window were revised,
     and which last data were left out for not being final (a column `flag`
     in the CSV with `e` or `p`). Those are ADVANCE figures (a flash
-    estimate): no forecast is made from them, and each is tracked against
-    the forecast one step before it, shown in the bulletin with its flag
-    next to the date and kept apart in the archive (the record of the
-    service is made of final figures only). `provisional = "skip"` at the
-    top of the registry leaves them out altogether; "use" takes them as
-    data like the others.
+    estimate), and they give two editions. The DEFINITIVE one is that of
+    the last final figure (SITE/YYYY-PP.html; the one on record, the one
+    the service is judged by), with each advance figure tracked against its
+    forecast. The PROVISIONAL one is the service speaking when the advance
+    arrives: the forecasts made from it, the flag next to every date that
+    is not final (SITE/index.html and SITE/YYYY-PP.e.html; kept apart in
+    the archive). When the final figure comes, run the cycle again: the
+    definitive edition of that period is made, and the provisional one
+    stays as issued. Do NOT set `provisional = "use"` to forecast from a
+    flash: that puts a figure that will change on record as if it were
+    final. "skip" leaves the advance figures out altogether.
     """
     from . import cycle
     try:

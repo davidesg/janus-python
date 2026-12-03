@@ -12,6 +12,7 @@ wrote it, and never rewrites one:
         IPC_ES/advance/2026-11.e.out    the run that took the advance figure
                                 of 11/2026 (flag e): no forecast of the service
         bulletins/2026-10.txt   the bulletin of 10/2026, once it is complete
+        bulletins/2026-11.e.txt the provisional edition of 11/2026
 
 The figures of a period do not arrive together. Each report is kept when it
 arrives; the bulletin of a period is put together FROM the archive and is on
@@ -88,10 +89,15 @@ def archive_reports(root: str, reports: list[ForecastReport]) -> list[tuple[str,
     return out
 
 
-def keep_bulletin(root: str, period: str, text: str) -> bool:
+def keep_bulletin(root: str, period: str, text: str, flag: str = "") -> bool:
     """Keep the bulletin of a period, unless one is on record already: the
-    bulletin of a period is the one issued first. True when it is kept now."""
-    p = os.path.join(root, "bulletins", _stem(period) + ".txt")
+    bulletin of a period is the one issued first. True when it is kept now.
+    flag: of a provisional edition (made with a figure that is not final),
+    kept next to the definitive one, YYYY-PP.FLAG.txt."""
+    if flag and not re.fullmatch(r"[a-z]+", flag):
+        raise ValueError(f"{flag!r} is not the flag of a provisional edition")
+    p = os.path.join(root, "bulletins", _stem(period) + (f".{flag}" if flag else "")
+                     + ".txt")
     if os.path.exists(p):
         return False
     os.makedirs(os.path.dirname(p), exist_ok=True)
