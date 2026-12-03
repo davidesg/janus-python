@@ -28,6 +28,14 @@ and, at the top, optionally where the service keeps its record:
 
     archive = "archive"               # a folder, relative to this file
 
+and what the cycle does with the last data that are not final (a column
+`flag` in `data`):
+
+    provisional = "track"             # the default: no forecast is made from
+                                      # them, and they are tracked as advance
+                                      # figures; "skip" leaves them out,
+                                      # "use" takes them as data
+
 janus reads the FORECAST REPORT of each and writes the bulletin of the origin:
 per chapter, the tracking of the last datum and the summary table. As text
 (`Service.bulletin`) or as a page of HTML (`Service.html`, `Service.write_html`).
@@ -39,10 +47,11 @@ from dataclasses import dataclass, field, replace
 
 from . import page as _page
 from . import cycle as _cycle
-from .archive import _key, _stem, archive_reports, keep_bulletin, read_archive
+from .archive import (_key, _stem, archive_reports, keep_advance, keep_bulletin,
+                      read_archive)
 from .report import ForecastReport, read_reports
 from .summary import Summary, summary_row
-from .tracking import BAND, Tracking, track
+from .tracking import BAND, Advance, Tracking, advances, track
 
 try:
     import tomllib as _toml
@@ -62,6 +71,8 @@ class Entry:
     model: str = ""             # fuf's input of the estimation window, and
     data: str = ""              # the series to date: the cycle writes `out`
     report: ForecastReport | None = None
+    advance: list[Advance] = field(default_factory=list)
+    advance_report: ForecastReport | None = None    # of the run that took them
 
     @property
     def name(self) -> str:
@@ -78,8 +89,9 @@ class Chapter:
                                     for e in self.entries])
 
     def tracking(self, band: float = BAND) -> Tracking:
-        return Tracking(self.title, [track(e.report, e.title) for e in self.entries],
-                        band)
+        return Tracking(self.title, [replace(track(e.report, e.title),
+                                             advance=e.advance)
+                                     for e in self.entries], band)
 
 
 @dataclass
@@ -88,6 +100,8 @@ class Archived:
     series: list[tuple[str, str, bool]]     # (series, origin, new)
     bulletins: list[tuple[str, str]]        # (period, "kept" | "already on
                                             # record" | "partial: N of M series")
+    advance: list[tuple[str, str, str, bool]] = field(default_factory=list)
+                                            # (series, date, flag, new)
 
 
 @dataclass
@@ -140,9 +154,12 @@ class Service:
                     on = arc.reports.get(e.series, [])
                     svc.missing.append((c.title, e.name,
                                         on[-1].origin.strip() if on else ""))
-                else:
-                    ch.entries.append(replace(e, report=r,
-                                              page=self._page_at(e, period)))
+                else:                               # its advance figures are
+                    now = _key(e.report.origin) == _key(period)     # of now
+                    ch.entries.append(replace(
+                        e, report=r, page=self._page_at(e, period),
+                        advance=e.advance if now else [],
+                        advance_report=e.advance_report if now else None))
             if ch.entries:
                 svc.chapters.append(ch)
         return svc
@@ -170,7 +187,10 @@ class Service:
             else:
                 state = "already on record"
             bulletins.append((period, state))
-        return Archived(done, bulletins)
+        adv = [(e.series, e.advance[-1].date, e.advance[-1].flag,
+                keep_advance(root, e.advance_report, e.advance[-1].flag))
+               for c in self.chapters for e in c.entries if e.advance]
+        return Archived(done, bulletins, adv)
 
     def record(self, root: str = "", band: float = BAND) -> list:
         """The record of the service from its archive: one `Pooled` per
@@ -197,6 +217,12 @@ class Service:
         """(chapter, series, ERR/SD) of every last datum beyond the band."""
         return [(c.title, t.title or t.series, t.last.z)
                 for c in self.chapters for t in c.tracking(band).abnormal()]
+
+    def advances(self) -> list[tuple[str, str, str, str, float]]:
+        """(chapter, series, date, flag, ERR/SD) of every advance figure: a
+        datum that is not final, against the forecast one step before it."""
+        return [(c.title, e.name, a.date, a.flag, a.z)
+                for c in self.chapters for e in c.entries for a in e.advance]
 
     def uncalibrated(self, band: float = BAND) -> list[tuple[str, str, int, int]]:
         """(chapter, series, data beyond the band, data) of every series with
@@ -226,6 +252,13 @@ class Service:
         L += [f"SIGNALS: {len(s)} last datum beyond {band:g} SD" if len(s) == 1
               else f"SIGNALS: {len(s)} last data beyond {band:g} SD"]
         L += [f"  {ch}: {name} ({z:+.1f} SD)" for ch, name, z in s] + [""]
+        a = self.advances()
+        if a:
+            k = sum(abs(z) > band for *_, z in a)
+            L += [f"ADVANCE FIGURES: {len(a)} not final, each against the forecast "
+                  f"one step before it; {k} beyond {band:g} SD"]
+            L += [f"  {ch}: {name}, {d} {f} ({z:+.1f} SD)"
+                  + (" *" if abs(z) > band else "") for ch, name, d, f, z in a] + [""]
         u = self.uncalibrated(band)
         if u:
             L += [f"TOO MANY DATA BEYOND {band:g} SD: {len(u)} series (more than their "
@@ -264,7 +297,7 @@ def _raw(path: str) -> tuple[dict, str]:
     return raw, os.path.dirname(os.path.abspath(path))
 
 
-def _plan(path: str, here: str, work: str, s: dict, provisional: str = "skip"):
+def _plan(path: str, here: str, work: str, s: dict, provisional: str = "track"):
     if ("model" in s) != ("data" in s):
         raise ValueError(f"{path}: `model` and `data` go together (the series "
                          f"of {s.get('model') or s.get('data')})")
@@ -280,7 +313,7 @@ def registry_plans(path: str) -> tuple[list, str]:
     `model` and `data`), and the folder of the pages."""
     raw, here = _raw(path)
     work = os.path.join(here, str(raw.get("work", _cycle.WORK)))
-    return ([_plan(path, here, work, s, str(raw.get("provisional", "skip")))
+    return ([_plan(path, here, work, s, str(raw.get("provisional", "track")))
              for c in raw.get("chapter", [])
              for s in c.get("series", []) if "model" in s or "data" in s],
             os.path.join(here, str(raw.get("site", _cycle.SITE))))
@@ -301,13 +334,19 @@ def read_service(path: str) -> Service:
                                  f"a series (they are {sorted(_KEYS)})")
             if "model" in s or "data" in s:
                 p = _plan(path, here, svc.work_root, s,
-                          str(raw.get("provisional", "skip")))
+                          str(raw.get("provisional", "track")))
                 if not os.path.exists(p.out):
                     raise ValueError(f"{path}: {p.model.series} has no forecast "
                                      f"from {p.origin} yet: run the cycle")
                 s = dict(s, out=p.out, series=s.get("series", p.model.series))
                 if "page" not in s and os.path.exists(p.page):
                     s["page"] = p.page
+                if p.track and not os.path.exists(p.advance_out):
+                    raise ValueError(f"{path}: {p.model.series} has advance "
+                                     f"figures after {p.origin}, not tracked "
+                                     "yet: run the cycle")
+            else:
+                p = None
             if "out" not in s:
                 raise ValueError(f"{path}: a series of {ch.title!r} without its `out`")
             e = Entry(**{k: str(v) for k, v in s.items()})
@@ -322,6 +361,15 @@ def read_service(path: str) -> Service:
                                  f"({', '.join(r.series for r in reps)}): say which "
                                  "with `series`")
             e.report, e.series = reps[0], reps[0].series
+            if p is not None and p.track:
+                e.advance_report = next(
+                    (r for r in read_reports(p.advance_out) if r.series == e.series),
+                    None)
+                if e.advance_report is None:
+                    raise ValueError(f"{path}: no FORECAST REPORT of {e.series!r} "
+                                     f"in {p.advance_out}")
+                e.advance = advances(e.advance_report, p.left_out,
+                                     track(e.report).sd)
             ch.entries.append(e)
         if not ch.entries:
             raise ValueError(f"{path}: the chapter {ch.title!r} has no series")

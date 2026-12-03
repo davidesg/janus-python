@@ -9,6 +9,8 @@ wrote it, and never rewrites one:
     ARCHIVE/
         IPC_ES/2026-09.out      the report of IPC_ES from the origin 9/2026
         IPC_ES/2026-10.out
+        IPC_ES/advance/2026-11.e.out    the run that took the advance figure
+                                of 11/2026 (flag e): no forecast of the service
         bulletins/2026-10.txt   the bulletin of 10/2026, once it is complete
 
 The figures of a period do not arrive together. Each report is kept when it
@@ -95,6 +97,24 @@ def keep_bulletin(root: str, period: str, text: str) -> bool:
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "x", encoding="utf-8") as fh:
         fh.write(text.rstrip() + "\n")
+    return True
+
+
+def keep_advance(root: str, rep: ForecastReport, flag: str) -> bool:
+    """Keep the report of the run that took the advance figures of a series
+    (its last datum is one, with this flag), unless one is on record
+    already: an advance figure is the one issued first. It lies apart from
+    the reports of the service, and the record does not read it: the record
+    is made of final figures. True when it is kept now."""
+    if not re.fullmatch(r"[a-z]+", flag):
+        raise ValueError(f"{flag!r} is not the flag of an advance figure")
+    p = os.path.join(os.path.dirname(_path(root, rep)), "advance",
+                     f"{_stem(rep.origin)}.{flag}.out")
+    if os.path.exists(p):
+        return False
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "x", encoding="utf-8") as fh:
+        fh.write(rep.text)
     return True
 
 

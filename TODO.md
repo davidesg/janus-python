@@ -64,7 +64,10 @@ The reader is the reader of the economic press, not the specialist.
       of the day of the datum, and services that mix frequencies (a
       quarterly series never has the origin of a month).
 - [ ] The one-line report of random walks, the annual macro table, the mark of
-      a provisional datum (the cycle leaves the last ones out by default). Out of scope until the rest runs.
+      a provisional datum on fuf's own page (the bulletin marks it: the cycle
+      tracks the advance figures and forecasts from the last final one).
+      And the record of the advance figures against the final ones (the
+      revisions). Out of scope until the rest runs.
 
 ### What is missing, outside janus
 

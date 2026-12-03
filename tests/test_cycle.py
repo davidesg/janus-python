@@ -203,3 +203,65 @@ def test_the_evaluation_of_a_univariate_model_by_fuf(tmp_path):
     t = M.evaluate_univariate(model, str(tmp_path / "ipc.csv"), out)
     assert t.startswith("IPC_ES: 11 origins after the 251 data") and "66 forecasts" in t  # 262 data now
     assert M.evaluate_univariate(model, "nowhere.csv", out).startswith("NOT RUN")
+
+
+@needs_fuf
+def test_an_advance_figure_is_tracked_and_nothing_is_forecast_from_it(tmp_path):
+    """The flash estimate of a month: its one-step error next to the last
+    final one, with the flag by its date; the origin stays where it was."""
+    import math
+    reg = _service(tmp_path, 263)
+    rows = (tmp_path / "ipc.csv").read_text().splitlines()
+    final = "\n".join(["date,value,flag"] + [r + "," for r in rows[1:]]) + "\n"
+    (tmp_path / "ipc.csv").write_text(
+        "\n".join(["date,value,flag"] + [r + "," for r in rows[1:-1]]
+                  + [rows[-1] + ",e"]) + "\n")
+    c = cycle.run(reg)
+    p, = c.plans
+    assert (p.origin, p.left_out, p.track) == ("10/2023", [("11/2023", "e")], True)
+    assert os.path.exists(p.advance_out)
+    svc = read_service(reg)
+    e, = svc.chapters[0].entries
+    a, = e.advance
+    assert e.report.origin.strip() == "10/2023"     # the forecasts: from the final
+    assert (a.date, a.flag, a.status) == ("11/2023", "e", "estimated")
+    # fuf's own error of the advance figure is the forecast of the service
+    # against it (the table has four decimals)
+    f = e.report.forecasts[0].level
+    assert a.err == pytest.approx(100 * math.log(p.advance[0] / f), abs=2e-4)
+    assert a.z == a.err / svc.chapters[0].tracking().tracks[0].sd
+    assert c.advances == [("P", "CPI", "11/2023", "e", a.z)]
+    out = c.report()
+    assert "11/2023 left out: not the final figure (flag e); tracked as an " \
+           "advance figure" in out
+    assert "Advance figure of IPC_ES, 11/2023 e: kept" in out
+    text = svc.bulletin()
+    assert "ADVANCE FIGURES: 1 not final" in text and "11/2023e" in text
+    assert "advance figure (estimated), not final" in text
+    page = open(c.pages[0]).read()
+    assert "<td>11/2023 e</td>" in page and "Advance figures: 1 not final" in page
+    assert "Advance figure" in open(os.path.join(os.path.dirname(c.pages[0]),
+                                                 "keys.html")).read()
+    kept = tmp_path / "kept" / "IPC_ES" / "advance" / "2023-11.e.out"
+    assert kept.read_text() == e.advance_report.text
+    # the record is made of final figures: it does not read the advance run
+    assert [r.origin.strip() for r in
+            __import__("janus_tseries").read_archive(str(tmp_path / "kept"))
+            .reports["IPC_ES"]] == ["10/2023"]
+    assert "Advance figure of IPC_ES, 11/2023 e: already on record" in \
+        cycle.run(reg).report()
+    # the final figure arrives: a new origin, no advance, what was kept stays
+    first = kept.read_text()
+    (tmp_path / "ipc.csv").write_text(final)
+    c = cycle.run(reg)
+    assert (c.plans[0].origin, c.plans[0].track, c.advances) == ("11/2023", False, [])
+    assert "ADVANCE" not in read_service(reg).bulletin()
+    assert kept.read_text() == first
+    # the bulletin of the period before, from the archive, shows none either
+    assert "ADVANCE" not in read_service(reg).at("10/2023").bulletin()
+    # "skip" leaves it out and tracks nothing
+    (tmp_path / "ipc.csv").write_text(final.rstrip()[:-1] + ",e\n")
+    (tmp_path / "s.toml").write_text("provisional = 'skip'\n"
+                                     + (tmp_path / "s.toml").read_text())
+    c = cycle.run(reg)
+    assert (c.plans[0].origin, c.plans[0].track, c.advances) == ("10/2023", False, [])

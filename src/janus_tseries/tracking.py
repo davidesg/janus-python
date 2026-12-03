@@ -47,6 +47,22 @@ class Datum:
         return abs(self.z) > band
 
 
+#: what the flag of a datum that is not final says (Eurostat's)
+FLAGS = {"e": "estimated", "p": "provisional"}
+
+
+@dataclass(frozen=True)
+class Advance(Datum):
+    """A datum that is not the final figure (a flash estimate), against the
+    forecast one step before it. It is tracked, never a forecast origin, and
+    it is no part of the record: the final figure will be."""
+    flag: str = ""
+
+    @property
+    def status(self) -> str:
+        return FLAGS.get(self.flag, "not final")
+
+
 @dataclass
 class Track:
     series: str
@@ -54,6 +70,7 @@ class Track:
     sd: float                   # one-step standard deviation, in the scale of ERR
     data: list[Datum] = field(default_factory=list)
     title: str = ""
+    advance: list[Advance] = field(default_factory=list)
 
     @property
     def last(self) -> Datum:
@@ -202,6 +219,10 @@ class Tracking:
                       f"{t.sd:>10.4f}{d.z:>8.2f} {'*' if d.abnormal(self.band) else ' '}"
                       f"   {len(before)} of {len(t.data) - 1}"
                       + ("".join(f"  {x.date} ({x.z:+.1f})" for x in before))).rstrip())
+            for a in t.advance:
+                L.append(f"{'':<{name}}  {a.date + a.flag:>8}{a.err:>10.4f}"
+                         f"{t.sd:>10.4f}{a.z:>8.2f} {'*' if a.abnormal(self.band) else ' '}"
+                         f"   advance figure ({a.status}), not final")
         for t in self.uncalibrated():
             k, n = len(t.abnormal(self.band)), len(t.data)
             L.append(f"TOO MANY: {t.title or t.series} has {k} of {n} data "
@@ -210,6 +231,23 @@ class Tracking:
                      + ", ".join(f"{y}: {a} of {b}" for y, a, b in t.by_year(self.band))
                      + "): an episode to intervene or a re-estimation pending.")
         return "\n".join(L)
+
+
+def advances(rep: ForecastReport, dates: list[tuple[str, str]],
+             sd: float) -> list[Advance]:
+    """The advance figures of a series from the report of the run that took
+    them: the ERR of its last observed lines, which are theirs.
+
+    dates: (date, flag) of each, in order. sd: the one-step standard
+    deviation of the series (`track(report).sd`, of the report from the last
+    final figure). An advance figure after another has its error from the
+    forecast made with the one before it.
+    """
+    obs = [l for l in rep.observed if l.err is not None][-len(dates):]
+    if [l.date.strip() for l in obs] != [d for d, _ in dates]:
+        raise ValueError(f"{rep.series}: the report with the advance figures ends "
+                         f"at {rep.origin.strip()}, not at {dates[-1][0]}")
+    return [Advance(l.date.strip(), l.err, l.err / sd, f) for l, (_, f) in zip(obs, dates)]
 
 
 def tracking(reports: list[ForecastReport], chapter: str = "",

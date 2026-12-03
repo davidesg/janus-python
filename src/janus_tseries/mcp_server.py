@@ -380,8 +380,13 @@ def run_cycle(registry: str, fuf: str = "", band: float = BAND) -> str:
     each period of this run (SITE/YYYY-PP.html) and SITE/keys.html.
     Says, per series, whether data of the estimation window were revised,
     and which last data were left out for not being final (a column `flag`
-    in the CSV with `e` or `p`; `provisional = "use"` in the registry takes
-    them).
+    in the CSV with `e` or `p`). Those are ADVANCE figures (a flash
+    estimate): no forecast is made from them, and each is tracked against
+    the forecast one step before it, shown in the bulletin with its flag
+    next to the date and kept apart in the archive (the record of the
+    service is made of final figures only). `provisional = "skip"` at the
+    top of the registry leaves them out altogether; "use" takes them as
+    data like the others.
     """
     from . import cycle
     try:

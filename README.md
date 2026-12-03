@@ -187,8 +187,14 @@ which janus reads, and its page in PDF, which the bulletin links to. The
 reports go on record and the pages are written in `site/`. Nothing is
 re-estimated: a new model file is the analyst's decision. If the CSV has a
 column `flag`, the last data that are not final (`e` estimated, `p`
-provisional) are left out, and the run says so; `provisional = "use"` at the
-top of the registry takes them.
+provisional) are advance figures: no forecast is made from them (the origin
+is the last final figure), and each is tracked against the forecast one step
+before it. fuf is run once more with them, in `work/YYYY-PP/advance/`, and
+the bulletin shows their error with the flag next to the date. That run is
+kept apart in the archive (`SERIES/advance/YYYY-PP.e.out`); the record of
+the service is made of final figures only. `provisional = "skip"` at the top
+of the registry leaves them out altogether, and `"use"` takes them as data
+like the others.
 
 The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has twelve tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back

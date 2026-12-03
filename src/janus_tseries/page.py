@@ -19,7 +19,7 @@ import re
 from html import escape as _e
 
 from .summary import P_MAX, P_MIN
-from .tracking import BAND
+from .tracking import BAND, FLAGS
 
 #: the name of the page of keys, next to the bulletin
 KEYS = "keys.html"
@@ -59,6 +59,7 @@ td.text { white-space: normal; font-family: Georgia, serif; }
 td.fc { background: var(--shade); }
 tr.signal td { background: var(--signal-bg); }
 tr.signal td.z { color: var(--signal); font-weight: 700; }
+tr.adv td { font-style: italic; }
 details { margin: .25rem 0; }
 summary { cursor: pointer; }
 pre { font: .78rem/1.3 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto;
@@ -130,6 +131,16 @@ def bulletin(svc, band: float = BAND, folder: str = "") -> str:
     else:
         B.append("<p>Every last datum is within its band.</p>")
     B.append("</div>")
+    a = svc.advances()
+    if a:
+        k = sum(abs(z) > band for *_, z in a)
+        B += [f'<div class="box{" signal" if k else ""}">',
+              f"<h3>Advance figures: {len(a)} not final, {k} beyond {band:g} SD</h3>",
+              "<p>Each against the forecast made one period before it. No "
+              "forecast is made from an advance figure.</p>", "<ul>"]
+        B += [f'<li>{_e(ch)}: <a href="#{where[ch, name]}">{_e(name)}</a>, '
+              f"{_e(d)} {_e(f)} ({z:+.1f} SD)</li>" for ch, name, d, f, z in a]
+        B += ["</ul>", "</div>"]
     u = svc.uncalibrated(band)
     if u:
         B += ['<div class="box">',
@@ -175,7 +186,17 @@ def _tracking(k, band: float) -> list[str]:
                  f"{len(before)} of {len(t.data) - 1}"
                  + "".join(f"; {_e(x.date)} ({x.z:+.1f})" for x in before)
                  + "</td></tr>")
+        for a in t.advance:
+            L.append(f'<tr class="adv{" signal" if a.abnormal(band) else ""}">'
+                     f"<td></td><td>{_e(a.date)} {_e(a.flag)}</td>"
+                     f"<td>{a.err:.4f}</td><td>{t.sd:.4f}</td>"
+                     f'<td class="z">{a.z:+.2f}</td><td class="text">'
+                     f"advance figure ({_e(a.status)}), not final</td></tr>")
     L += ["</tbody>", "</table>", "</div>"]
+    if any(t.advance for t in k.tracks):
+        L.append('<p class="note">A letter next to a date marks a figure that is '
+                 "not final: " + ", ".join(f"{f}, {s}" for f, s in FLAGS.items())
+                 + ".</p>")
     p = math.erfc(band / math.sqrt(2.0))
     for t in k.uncalibrated():
         a, m = len(t.abnormal(band)), len(t.data)
@@ -270,6 +291,13 @@ def keys(band: float = BAND, index: str = "") -> str:
          "<dt>Comments</dt>",
          "<dd>What the analyst declares about the forecast of a series: the "
          "special events its model accounts for, and the assumptions made.</dd>",
+         "<dt>Advance figure</dt>",
+         "<dd>A figure published before the final one (a flash estimate), "
+         "which will replace it some weeks later. It is shown with a letter "
+         "next to its date (" + ", ".join(f"{f}: {s}" for f, s in FLAGS.items())
+         + ") and measured against its forecast like any other, to say at "
+         "once whether it is abnormal. No forecast is made from it: the "
+         "forecast origin is the last final figure.</dd>",
          "<dt>Partial bulletin</dt>",
          "<dd>The figures of one period are published on different days. Until "
          "the last arrives the bulletin of that period is partial, and lists "

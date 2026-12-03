@@ -19,6 +19,12 @@ of the analyst, made by writing a new model file.
 
 The work of each origin is kept apart, WORK/YYYY-PP/: fuf's input, its
 `.out` (what janus reads) and its page (`.pdf`).
+
+A last datum that is not the final figure (a flash estimate) is no forecast
+origin: the forecasts of the service are made from the last final figure.
+It is TRACKED: fuf is run once more with it, in WORK/YYYY-PP/advance/, and
+janus reads there the one-step error of the advance figure, which the
+bulletin shows with the flag of the source next to its date.
 """
 from __future__ import annotations
 
@@ -34,6 +40,8 @@ from .tracking import BAND
 
 #: the folders of a registry that declares none
 WORK, SITE = "work", "site"
+#: inside the folder of an origin: the run with the advance figures
+ADVANCE = "advance"
 
 _NOBS = "starting date of time series"
 _DATA = "** Time series"
@@ -143,6 +151,8 @@ class Plan:
     change: float = 0.0         # the largest change
     left_out: list[tuple[str, str]] = field(default_factory=list)
                                 # (date, flag) of the last data, not final
+    advance: list[float] = field(default_factory=list)      # their values
+    track: bool = False         # set them against the forecast, as advance
 
     @property
     def stem(self) -> str:
@@ -156,21 +166,32 @@ class Plan:
     def page(self) -> str:
         return os.path.join(self.folder, self.stem + ".pdf")
 
+    @property
+    def advance_out(self) -> str:
+        """fuf's `.out` of the run with the advance figures: read for their
+        one-step errors only."""
+        return os.path.join(self.folder, ADVANCE, self.stem + ".out")
+
 
 def plan(model: str, data: str, work: str, provisional: str = "skip") -> Plan:
     """Where the forecast of a series from its last datum goes, and from what.
 
-    provisional: "skip" leaves out the last data that are not final (flag
-    `e` or `p`): the origin is the last final figure, so the forecast of an
-    origin is made once, with the datum that stays. "use" takes them.
+    provisional: what to do with the last data that are not final (flag `e`
+    or `p`). "skip" leaves them out: the origin is the last final figure, so
+    the forecast of an origin is made once, with the datum that stays.
+    "track" leaves them out of the origin too, and has the cycle set them
+    against the forecast (an advance figure is tracked; nothing is forecast
+    from it). "use" takes them as data like the others.
     """
-    if provisional not in ("skip", "use"):
-        raise ValueError(f"provisional = {provisional!r}: it is \"skip\" or \"use\"")
+    if provisional not in ("skip", "track", "use"):
+        raise ValueError(f"provisional = {provisional!r}: it is \"skip\", "
+                         "\"track\" or \"use\"")
     m = read_model(model)
     values, dates, flags = read_data(data)
-    out = []
-    while provisional == "skip" and flags and flags[-1] in PROVISIONAL:
+    out, adv = [], []
+    while provisional != "use" and flags and flags[-1] in PROVISIONAL:
         out.insert(0, (len(values), flags.pop()))
+        adv.insert(0, values[-1])
         values, dates = values[:-1], dates[:-1]
     E = len(m.values)
     if dates:
@@ -194,7 +215,8 @@ def plan(model: str, data: str, work: str, provisional: str = "skip") -> Plan:
     origin = m.date(len(values))
     return Plan(m, values, origin, os.path.join(work, _stem(origin)),
                 sum(g > t for g, t in zip(gaps, tol)), max(gaps),
-                [(m.date(n), f) for n, f in out])
+                [(m.date(n), f) for n, f in out], adv,
+                provisional == "track" and bool(adv))
 
 
 def find_fuf(fuf: str = "") -> str:
@@ -231,17 +253,29 @@ def fuf_version(fuf: str) -> tuple[int, int]:
 def forecast(p: Plan, fuf: str) -> None:
     """Write fuf's input with the data to date in the folder of its origin,
     and run fuf there."""
-    os.makedirs(p.folder, exist_ok=True)
-    with open(os.path.join(p.folder, p.stem + ".inp"), "w", encoding="utf-8") as fh:
-        fh.write(p.model.to(p.values))
-    for old in (p.out, p.page):                 # never read a forecast of before
+    _fuf(p, p.values, p.folder, fuf)
+
+
+def advance(p: Plan, fuf: str) -> None:
+    """The same with the advance figures after them, in the folder
+    `advance` of the origin: the run their one-step errors are read from.
+    Its forecasts are not those of the service."""
+    _fuf(p, p.values + p.advance, os.path.join(p.folder, ADVANCE), fuf)
+
+
+def _fuf(p: Plan, values: list[float], folder: str, fuf: str) -> None:
+    os.makedirs(folder, exist_ok=True)
+    out, page = (os.path.join(folder, p.stem + x) for x in (".out", ".pdf"))
+    with open(os.path.join(folder, p.stem + ".inp"), "w", encoding="utf-8") as fh:
+        fh.write(p.model.to(values))
+    for old in (out, page):                     # never read a forecast of before
         if os.path.exists(old):
             os.remove(old)
-    r = subprocess.run([fuf, p.stem], cwd=p.folder, capture_output=True, text=True,
+    r = subprocess.run([fuf, p.stem], cwd=folder, capture_output=True, text=True,
                        errors="replace")
-    with open(os.path.join(p.folder, p.stem + ".log"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(folder, p.stem + ".log"), "w", encoding="utf-8") as fh:
         fh.write(r.stdout + r.stderr)
-    if r.returncode != 0 or not os.path.exists(p.out):
+    if r.returncode != 0 or not os.path.exists(out):
         last = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
         raise ValueError(f"{p.model.series}: fuf ended with {r.returncode} "
                          f"({last[0].strip()})")
@@ -299,7 +333,10 @@ class Cycle:
     archived: object = None             # service.Archived, or None: no archive
     refused: str = ""                   # why nothing was archived
     pages: list[str] = field(default_factory=list)
+    band: float = BAND
     signals: list[tuple[str, str, float]] = field(default_factory=list)
+    advances: list[tuple[str, str, str, str, float]] = field(default_factory=list)
+                                        # (chapter, series, date, flag, ERR/SD)
 
     def report(self) -> str:
         L = [f"{len(self.plans)} series forecast by fuf, parameters held:"]
@@ -308,7 +345,8 @@ class Cycle:
             L.append(f"  {p.model.series}: origin {p.origin}, {n - E} data after "
                      f"the {E} of its estimation window")
             for d, f in p.left_out:
-                L.append(f"    {d} left out: not the final figure (flag {f})")
+                L.append(f"    {d} left out: not the final figure (flag {f})"
+                         + ("; tracked as an advance figure" if p.track else ""))
             if p.revised:
                 L.append(f"    REVISED: {p.revised} of the {E} data its model was "
                          f"estimated with have changed (the largest by "
@@ -323,9 +361,18 @@ class Cycle:
             L.append(f"Archive: {new} on record now, "
                      f"{len(self.archived.series) - new} already there.")
             L += [f"  Bulletin of {q}: {state}" for q, state in self.archived.bulletins]
+            L += [f"  Advance figure of {s}, {d} {f}: "
+                  + ("kept" if new else "already on record")
+                  for s, d, f, new in self.archived.advance]
         k = len(self.signals)
         L.append(f"Signals: {k}" + ("" if not k else ": " + ", ".join(
             f"{ch}: {name} ({z:+.1f} SD)" for ch, name, z in self.signals)))
+        if self.advances:
+            L.append(f"Advance figures: {len(self.advances)} (not final; against "
+                     "the forecast from the last final figure): " + ", ".join(
+                         f"{ch}: {name} {d} {f} ({z:+.1f} SD"
+                         + (", BEYOND the band)" if abs(z) > self.band else ")")
+                         for ch, name, d, f, z in self.advances))
         L += ["Pages:"] + [f"  {q}" for q in self.pages]
         return "\n".join(L)
 
@@ -334,7 +381,8 @@ def run(registry: str, fuf: str = "", band: float = BAND) -> Cycle:
     """One run of the cycle of the service of `registry`.
 
     For each series that declares `model` and `data`: fuf's forecast from the
-    last datum, the parameters held. Then the archive (if the registry names
+    last final datum, the parameters held, and the tracking of the advance
+    figures after it, if any (see `plan`). Then the archive (if the registry names
     one) and the pages: the bulletin of now (SITE/index.html), that of each
     period this run touched (SITE/YYYY-PP.html) and the keys. Call it
     whenever a figure arrives; it does again what is done, and the archive
@@ -348,8 +396,10 @@ def run(registry: str, fuf: str = "", band: float = BAND) -> Cycle:
     exe = find_fuf(fuf)
     for p in plans:
         forecast(p, exe)
+        if p.track:
+            advance(p, exe)
     svc = read_service(registry)
-    c = Cycle(plans, signals=svc.signals(band))
+    c = Cycle(plans, band=band, signals=svc.signals(band), advances=svc.advances())
     periods = sorted({p.origin for p in plans}, key=lambda d: _stem(d))
     if svc.archive_root:
         try:

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Advance figures are tracked.**
+- A last datum that is not final (flag `e` or `p` in the data: Eurostat's
+  flash estimate) was left out by the cycle. Now it is tracked, and only
+  tracked: the forecast origin stays at the last final figure, fuf is run
+  once more with the advance figure (`work/YYYY-PP/advance/`) and its
+  one-step error is read from there. The bulletin shows it under its series
+  with the flag next to the date, in a box of its own, and the page of keys
+  explains it. The run is kept apart in the archive
+  (`SERIES/advance/YYYY-PP.e.out`, the first issued stays); the record of
+  the service does not read it. `provisional = "track"` is the default of a
+  registry now; "skip" (the default before) and "use" remain.
+
 **Fixed: a verdict that rested on a degenerate test.**
 - `diebold_mariano` gave statistics of 1e8 with p = 0 where the horizon came
   near the number of origins (the rectangular HAC variance with h - 1 lags is
