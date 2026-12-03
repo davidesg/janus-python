@@ -90,12 +90,18 @@ Closing paragraph: the final model translated into properties of the
 series: order of integration, form of the trend, kind of seasonality,
 incidents with their size. Then the defects that remain (section 5).
 
-After the prose: the sheet of the final model, shown, and the sheets of the
-other named models, folded (in Markdown, `<details>` around the image).
-Then a section titled "Key to the record": each named model with the entry
-and the file of the guion it is. (The theses keep every equation out of the text and in
-tables; here the final one is shown because the reader has no appendix open
-beside him.)
+After the prose, in this order: the final model; the forecasting
+performance; the key to the record; the sheets.
+
+THE FINAL MODEL IS SHOWN BY ITS SHEET, as an image. Never type an equation
+by hand, in the prose or in a block: a transcription misplaces a standard
+error or a sign sooner or later, and the sheet is the model as estimated.
+Under the image, one sentence on how to read it and its sample.
+
+"Key to the record" comes at the end, just before the sheets: each named
+model with the entry and the file of the guion it is. Then "Sheets": the
+sheets of all the named models, folded (in Markdown, `<details>` around
+the image).
 
 Forecasting performance (rolling origin, comparison with a rival model) is
 a ground for a decision when the PURPOSE of the model is to forecast, and

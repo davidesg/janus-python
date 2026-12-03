@@ -90,6 +90,9 @@ def test_the_check_of_a_draft(tmp_path):
                  "an information criterion", "a certainty", "still missing",
                  "no key"):
         assert any(f.startswith(what) for f in found), what
+    typed = good + "\n    (1 − 0.31 B)(1 − 0.23 B^12) N_t = a_t\n        (0.06)    (0.07)\n"
+    assert case.check(typed) == ["an equation typed by hand: show the sheet of "
+                                 "the model instead (its image)"]
     assert case.check("Nothing here.\n")[0] == "no model is named (MNEMONIC.NUMBER)"
     # the sheets: one per model named, none more
     os.makedirs(tmp_path / "s")

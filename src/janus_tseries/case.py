@@ -285,6 +285,10 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
             flags = 0 if what in ("first person", "the name of a tool") else re.I
             for m in re.finditer(pat, line, flags):
                 out.append(f"{what}: \"{m.group(0)}\" in \"{line.strip()[:70]}\"")
+    if re.search(r"^(?:    |```)[\s\S]*?\(1 [−+-] [0-9.]+ ?B", text, re.M) and \
+            re.search(r"^ +\([0-9.]+\)", text, re.M):
+        out.append("an equation typed by hand: show the sheet of the model "
+                   "instead (its image)")
     for m in re.finditer(r"\[MISSING:[^\]]*\]", text):
         out.append("still missing: " + " ".join(m.group(0).split()))
     named = sorted(set(re.findall(r"\b[A-Z][A-Za-z0-9]*\.[0-9]+\b", prose)),
