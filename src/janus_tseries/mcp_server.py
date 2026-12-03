@@ -127,7 +127,7 @@ write the prose, in English; janus writes none of it. In order:
   1. case_protocol: read it whole before writing a line. It is the rule.
   2. case_dossier(guion): every entry of the guion. Choose the models that
      get a name (MNEMONIC.NUMBER); the others are checks.
-  3. model_sheets({name: its .pre}, folder): the page fue draws for each
+  3. model_sheets({name: its .inp}, folder): the page fue draws for each
      named model (residuals, acf, the equation with the standard error under
      each coefficient). Read each sheet: the numbers of the prose come from
      the sheets and the guion, never from memory.
@@ -523,17 +523,20 @@ def case_dossier(guion: str) -> str:
 def model_sheets(models: dict[str, str], folder: str, fue: str = "") -> str:
     """The sheet of each named model of a case, drawn by fue.
 
-    models: {name in the case: path of its `.pre`}, the name as
+    models: {name in the case: path of its `.inp` (or of its `.pre`: the
+    `.inp` of the same name next to it is the one run)}, the name as
     MNEMONIC.NUMBER ("EAH.11"). folder: where the sheets go (EAH11.pdf, and
     EAH11.png when pdftocairo is installed, EAH11.out). fue: the program;
     $JANUS_FUE or the one in the PATH when empty (1.14 or later).
 
     A sheet is the page of the model: standardised residuals, their acf and
     pacf with Q, the equation with the standard error under each
-    coefficient, the residuals beyond three standard deviations. fue runs
-    the `.pre` again; its likelihood must be the one of the `.out` on record
-    next to it, or the sheet is refused: a `.pre` that moves is not the
-    optimum the guion speaks of.
+    coefficient, the residuals beyond three standard deviations. fue
+    estimates the `.inp` again, from its starting values, as the first
+    time: not the `.pre`, which is the optimum, where the search hardly
+    iterates and the variance matrix is that of another run. The likelihood
+    must be the one of the `.out` on record next to it, or the sheet is
+    refused. With no `.inp` the `.pre` is run, and the line says so.
     """
     from . import case
     L = []
@@ -547,7 +550,12 @@ def model_sheets(models: dict[str, str], folder: str, fue: str = "") -> str:
                                         if s.image else "")
                  + f"; likelihood {s.logelf:.4f}"
                  + (", as on record" if s.record is not None
-                    else ", NOT CHECKED: no .out next to the .pre"))
+                    else ", NOT CHECKED: no .out next to it")
+                 + (f"; standard errors within {100 * s.se_gap:.2g}% of the record"
+                    if s.se_gap is not None else "")
+                 + ("; FROM THE OPTIMUM (.pre): there is no .inp, and the "
+                    "standard errors are those of a run that starts at the "
+                    "optimum" if s.from_optimum else ""))
     return "\n".join(L) if L else "NO SHEET: no model named"
 
 

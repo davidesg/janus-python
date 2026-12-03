@@ -15,10 +15,16 @@ writing needs: the dossier of the guion (`dossier`), the sheet of each named
 model (`sheets`: the page fue draws, with the equation and the standard
 error under each coefficient), and a check of the draft (`check`).
 
-A sheet is drawn by fue from the `.pre` of the model. A `.pre` is an optimum
-in a form that can be run again, so the numbers must not move: the
-likelihood of the run is set against that of the `.out` on record next to
-the `.pre`, and a sheet whose likelihood differs is refused.
+A sheet is drawn by fue from the `.inp` of the model: the specification
+with its starting values, estimated again as it was the first time. Not
+from the `.pre`, which is the optimum: a search that starts at the optimum
+may hardly iterate, and its variance matrix is then that of another run
+(with the finite-difference Hessian the standard errors differ by a few
+tenths of one per cent; they differ). The run is set against the `.out` on
+record next to it: the likelihood must be the same, or the sheet is
+refused, and the largest difference in the estimates and in their standard
+errors is reported. Only when there is no `.inp` is the `.pre` used, and
+the sheet says so.
 """
 from __future__ import annotations
 
@@ -230,18 +236,36 @@ def _logelf(out: str) -> float:
     return float(m[-1])
 
 
+def _estimates(out: str) -> list[tuple[float, float]]:
+    """(estimate, standard error) of every parameter of a `.out` of fue."""
+    with open(out, encoding="utf-8", errors="replace") as fh:
+        return [(float(a), float(b)) for a, b in re.findall(
+            r"^\s+(-?\d+\.\d+)\s+\(\s*(\d+\.\d+)\)\s+\[\s*\d+\]", fh.read(), re.M)]
+
+
 @dataclass
 class Sheet:
     name: str                   # of the model in the case: "EAH.11"
-    pre: str
+    pre: str                    # the file it was asked from
     page: str                   # the page fue drew (PDF)
     image: str = ""             # the same as PNG, when pdftocairo is there
     logelf: float = 0.0
     record: float | None = None     # the likelihood on record; None: no .out
+    source: str = ""            # the file fue ran: the .inp, or the .pre
+    gap: float | None = None    # largest difference of an estimate with the
+    se_gap: float | None = None     # record, and of a standard error (relative)
+
+    @property
+    def from_optimum(self) -> bool:
+        return self.source.endswith(".pre")
 
 
 def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
-    """The sheet of one named model, drawn by fue from its `.pre`.
+    """The sheet of one named model, drawn by fue from its `.inp`.
+
+    pre: the `.inp` of the model, or its `.pre`: the `.inp` of the same name
+    next to it is the one run when it exists (see the module); the `.pre`
+    only when there is none.
 
     name: of the model in the case, MNEMONIC.NUMBER ("EAH.11"); the files
     are written in `folder` under the name without its dot (EAH11.pdf, its
@@ -250,9 +274,9 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
     the deterministic part are in the scale of the model (in logarithms,
     0.0085 is 0.85 per cent) and the residuals are standardised with their
     own mean and standard deviation, not with sigma.
-    The likelihood of the run is set against that of the `.out` next to the
-    `.pre` (same name): if it has moved, the `.pre` is not the optimum on
-    record and no sheet is given.
+    The likelihood of the run is set against that of the `.out` next to it
+    (same name): if it has moved, the run is not the estimation on record
+    and no sheet is given.
     """
     if not _NAME.match(name):
         raise ValueError(f"{name!r}: the name of a model is MNEMONIC.NUMBER (EAH.3)")
@@ -265,7 +289,9 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
         old = os.path.join(folder, stem + ext)
         if os.path.exists(old):
             os.remove(old)
-    shutil.copyfile(pre, os.path.join(folder, stem + ".inp"))
+    base = os.path.splitext(pre)[0]
+    source = base + ".inp" if os.path.isfile(base + ".inp") else pre
+    shutil.copyfile(source, os.path.join(folder, stem + ".inp"))
     r = subprocess.run([exe, stem], cwd=folder, capture_output=True, text=True,
                        errors="replace")
     with open(os.path.join(folder, stem + ".log"), "w", encoding="utf-8") as fh:
@@ -276,14 +302,19 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
         raise ValueError(f"{name}: fue ended with {r.returncode} ({last[0].strip()})")
     if not os.path.exists(page):
         raise ValueError(f"{name}: {exe} drew no page (fue 1.14 or later does)")
-    s = Sheet(name, pre, page, logelf=_logelf(out))
-    rec = os.path.splitext(pre)[0] + ".out"
+    s = Sheet(name, pre, page, logelf=_logelf(out), source=source)
+    rec = base + ".out"
     if os.path.isfile(rec):
         s.record = _logelf(rec)
         if abs(s.logelf - s.record) > LOGELF_TOL * max(1.0, abs(s.record)):
-            raise ValueError(f"{name}: the likelihood of {pre} run again is "
+            raise ValueError(f"{name}: the likelihood of {source} run again is "
                              f"{s.logelf:.6f}, and {s.record:.6f} on record "
                              f"({rec}): not the optimum on record, no sheet")
+        a, b = _estimates(rec), _estimates(out)
+        if a and len(a) == len(b):
+            s.gap = max(abs(x[0] - y[0]) for x, y in zip(a, b))
+            s.se_gap = max((abs(x[1] - y[1]) / x[1] for x, y in zip(a, b) if x[1] > 0),
+                           default=0.0)
     conv = shutil.which("pdftocairo")
     if conv:
         base = os.path.join(folder, stem)

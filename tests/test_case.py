@@ -75,6 +75,17 @@ def test_the_sheet_of_a_model_is_the_page_fue_draws(tmp_path):
     assert s.record is not None and s.logelf == pytest.approx(s.record, abs=1e-4)
     out = M.model_sheets({"DX.3": str(tmp_path / "D.pre")}, str(tmp_path / "sheets"))
     assert out.startswith("DX.3: ") and "as on record" in out
+    # there is no .inp next to it: run from the optimum, and it says so
+    assert s.from_optimum and "FROM THE OPTIMUM (.pre)" in out
+    assert s.gap < 1e-4 and 0 <= s.se_gap < 0.02
+    # with the .inp, that is the one estimated again: as the first time
+    shutil.copy(os.path.join(D, "D.inp"), tmp_path / "D.inp")
+    s = case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+    assert s.source == str(tmp_path / "D.inp") and not s.from_optimum
+    assert (s.gap, s.se_gap) == (0.0, 0.0)          # the record, to the last digit
+    out = M.model_sheets({"DX.3": str(tmp_path / "D.inp")}, str(tmp_path / "sheets"))
+    assert "standard errors within 0% of the record" in out and "OPTIMUM" not in out
+    os.remove(tmp_path / "D.inp")
     # a .pre that is not the optimum on record gives no sheet
     rec = (tmp_path / "D.out").read_text()
     (tmp_path / "D.out").write_text(rec.replace("logelf:   8.69", "logelf:   9.69"))
