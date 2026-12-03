@@ -45,6 +45,7 @@ def test_the_dossier_of_a_guion(tmp_path):
     assert "[2] m01  (file D_m01)" in t and "    found: Q rejects at 12" in t
     assert "loglik 8.6900" in t and "q_pass False" in t
     assert "aic" not in t and "bic" not in t      # they stay in the guion
+    assert "from [1]" not in t
     (tmp_path / "no.json").write_text("[1, 2]")
     assert M.case_dossier(str(tmp_path / "no.json")).startswith("NOT READ")
     assert M.case_dossier("nowhere.json").startswith("NOT READ")
@@ -75,6 +76,9 @@ def test_the_sheet_of_a_model_is_the_page_fue_draws(tmp_path):
 
 
 def test_the_check_of_a_draft(tmp_path):
+    # the notation of an impulse is no first person, nor is I(1)
+    assert case.check("# D\n\nIn DX.1 the series is I(1) and \u03be^I enters.\n\n"
+                      "## Key to the guion\n\n| DX.1 | fue m00 |\n") == []
     good = ("# D\n\nThe residual acf of DX.1 has a value of 0.3 at lag 1, so an "
             "AR(1) is specified and Model DX.2 is obtained. DX.2 seems adequate.\n\n"
             "## Key to the record\n\n    DX.1 m00   DX.2 m01\n")

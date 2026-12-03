@@ -1,12 +1,11 @@
-# Writing up a case: protocol (DRAFT 2, 3 Dec 2026)
+# Writing up a case: protocol
 
 For the agent that has just finished a univariate analysis. It writes the
 chapter of the case from the guion (the record of decisions), the `.out`
 files and the figures. The chapter goes to the service and to the library
 of cases, which analysts and assistants consult when in doubt.
 
-Drawn from five doctoral theses of the school (see ESTUDIO.md; private),
-with David's decisions of 3 Dec 2026. Its home is janus.
+Drawn from how the doctoral theses of the school write their cases.
 
 ## 0. What a case is
 
@@ -35,8 +34,11 @@ From the guion, build the list of NAMED MODELS:
    appearance (`EAH.1`, `EAH.2`, ...). The guion's own version labels (i05,
    k04) are given once, in the header, as the key to the files.
 2. Everything else in the guion is a CHECK. A check is told in one sentence,
-   by its result, without a name and without numbers of its own ("in a model
-   that is not presented, a second seasonal AR term is not significant").
+   by its result, without a name ("in a model that is not presented, a
+   second seasonal AR term is not significant"). A TEST against a model that
+   is not presented is given with its statistic, because the statistic
+   belongs to the decision; the coefficients and the diagnosis of the model
+   not presented are not given.
 3. For each named model: its equation with standard errors, sigma, the
    sample, the residual diagnostics, its residual graph. That is its SHEET.
 4. For each intervention: date, type, sign, size in sigma where it is seen,
@@ -45,6 +47,13 @@ From the guion, build the list of NAMED MODELS:
 
 Expect 5 to 11 named models for a monthly price index. If there are more,
 some are checks.
+
+THE CASE IS OF THE SERIES, not of one guion. An analysis that starts again
+(a sample discarded, a new folder) leaves several guiones: the case covers
+them all, with one numbering of the models, and its key says which guion
+each comes from (G1, G2), since their labels repeat. A change of sample is
+a decision like the others: it is argued where it is taken, the estimates on
+sub-samples are checks, and the header lists every sample with its models.
 
 ## 2. The structure of a case
 
@@ -80,14 +89,17 @@ Closing paragraph: the final model translated into properties of the
 series: order of integration, form of the trend, kind of seasonality,
 incidents with their size. Then the defects that remain (section 5).
 
-After the prose: the final model's equation, and the sheets of the named
-models, folded. (The theses keep every equation out of the text and in
+After the prose: the sheet of the final model, shown, and the sheets of the
+other named models, folded (in Markdown, `<details>` around the image).
+Then a section titled "Key to the record": each named model with the entry
+and the file of the guion it is. (The theses keep every equation out of the text and in
 tables; here the final one is shown because the reader has no appendix open
 beside him.)
 
 Forecasting performance (rolling origin, comparison with a rival model) is
 a section of its own after the analysis, as the service's part of the
-chapter. It enters the analysis only where it was in fact the ground of a
+chapter; when the analysis has already used it, that section refers back
+and adds only what is new. It enters the analysis only where it was in fact the ground of a
 decision, and then it says so.
 
 Information criteria (AIC, BIC) are instruments of the analysis and stay in
@@ -113,10 +125,17 @@ process analogous to that of ..."; a hard one is five pages.
   "ambiguous", "clear", "conclusive"; a model "seems adequate" or "shows no
   evidence of misspecification". Never "the model is correct", "the best
   model", "optimal".
+- A test that does not reject: "is not rejected", "is accepted", "is kept".
+  A p value between 0.05 and 0.10 is "marginal".
 - A test is always written the same way: the hypothesis, the statistic with
   its degrees of freedom and value, and the critical values when the result
   is not clear. An ambiguous result is called ambiguous and resolved by a
   stated criterion (simplicity, the cost of each error, influence).
+- UNITS. For a model in logarithms the prose gives effects in per cent
+  (0.85 per cent); the sheets give the same coefficients in logarithms
+  (0.0085). Say so once, in the header. Q is cited as the sheet labels it.
+  The size of an incident "in sigma" is the standardised residual of the
+  model in which it is seen, with its date.
 - Only the numbers that are argument go in the prose: a test statistic, a
   size in sigma, a parameter before and after. The rest is in the sheets.
 - The name of a model is the cross-reference. Do not write "see Table".
@@ -136,6 +155,8 @@ Each one, where it enters:
   2. INFLUENCE: without it a conclusion changes, and which one;
   3. COMPATIBILITY with a related series.
 - With no ground it leaves the model, and the case says so.
+- An external fact the record gives WITHOUT its source is written, hedged,
+  and its source is marked [MISSING].
 - With influence only: "it is kept because it is influential, although no
   external information is available".
 - Interventions tried and removed are said, in a sentence.

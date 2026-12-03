@@ -57,6 +57,14 @@ class Step:
     problems: str = ""
     status: str = ""
     stats: dict = field(default_factory=dict)
+    parent: int | None = None   # the entry it comes from: the guion is a tree
+    evidence: str = ""          # of a decision: the figures of its test
+    alternatives: str = ""
+    adopted: str = ""           # why it was adopted, or abandoned
+    abandoned: str = ""
+    then: str = ""              # what the guion says comes next
+    figures: list[str] = field(default_factory=list)
+    out: str = ""               # the .out of a model
 
 
 #: the statistics of a model the dossier shows. The information criteria are
@@ -80,11 +88,23 @@ def read_guion(path: str) -> tuple[str, list[Step]]:
         inp = str(e.get("inp_path") or "")
         stem = os.path.splitext(os.path.basename(inp))[0]
         st = e.get("stats") or {}
+        node = e.get("node") if isinstance(e.get("node"), dict) else {}
+        figs = [str(f) for f in node.get("figuras") or []]
+        if e.get("figure_path") and str(e["figure_path"]) not in figs:
+            figs.append(str(e["figure_path"]))
+        parent = e.get("parent")
         steps.append(Step(int(e.get("version", k)), str(e.get("name", "")),
                           "model" if stem else "decision", stem,
                           str(e.get("decision") or ""), str(e.get("rationale") or ""),
                           str(e.get("problems_found") or ""), str(e.get("status") or ""),
-                          {s: st[s] for s in _STATS if s in st}))
+                          {s: st[s] for s in _STATS if s in st},
+                          parent if isinstance(parent, int) else None,
+                          str(node.get("evidencia") or ""),
+                          str(node.get("alternativas") or ""),
+                          str(e.get("why_adopted") or ""),
+                          str(e.get("why_abandoned") or ""),
+                          str(e.get("next_version") or ""), figs,
+                          str(e.get("out_path") or "")))
     if not steps:
         raise ValueError(f"{path}: a guion with no entry")
     return str(g.get("series", "")), steps
@@ -99,16 +119,30 @@ def dossier(path: str) -> str:
     models = [s for s in steps if s.kind == "model"]
     L = [f"DOSSIER OF {series or '?'}: {len(steps)} entries of the guion, "
          f"{len(models)} of them models.",
+         f"Guion: {os.path.abspath(path)} (the paths below are relative to its "
+         "folder).",
          "Name the models that embody a decision; the others are checks, told "
          "in one sentence or left in the guion. Information criteria are not "
-         "shown: they do not enter the case.", ""]
+         "shown: they do not enter the case. The guion is a tree: `from` is "
+         "the entry each one comes from, and two entries from the same one "
+         "are alternatives, not successive steps. If its last entries send "
+         "the analysis to ANOTHER guion (a new sample, a new folder), the "
+         "case is of the series: read that one too.", ""]
     for s in steps:
         L.append(f"[{s.n}] {s.name}" + (f"  (file {s.file})" if s.file else "")
+                 + (f"  from [{s.parent}]" if s.parent is not None else "")
                  + (f"  status: {s.status}" if s.status else ""))
         for label, text in (("decision", s.decision), ("reason", s.rationale),
-                            ("found", s.problems)):
+                            ("evidence", s.evidence),
+                            ("alternatives", s.alternatives),
+                            ("found", s.problems), ("adopted", s.adopted),
+                            ("abandoned", s.abandoned), ("then", s.then)):
             if text.strip():
                 L.append(f"    {label}: " + " ".join(text.split()))
+        if s.figures:
+            L.append("    figures: " + ", ".join(s.figures))
+        if s.out:
+            L.append("    out: " + s.out)
         if s.stats:
             L.append("    " + ", ".join(
                 f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}"
@@ -149,7 +183,12 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
     """The sheet of one named model, drawn by fue from its `.pre`.
 
     name: of the model in the case, MNEMONIC.NUMBER ("EAH.11"); the files
-    are written in `folder` under the name without its dot (EAH11.pdf).
+    are written in `folder` under the name without its dot (EAH11.pdf, its
+    image EAH11.png, and the EAH11.out of the run, where the diagnosis is).
+    On the page the residuals are called A + that name, the coefficients of
+    the deterministic part are in the scale of the model (in logarithms,
+    0.0085 is 0.85 per cent) and the residuals are standardised with their
+    own mean and standard deviation, not with sigma.
     The likelihood of the run is set against that of the `.out` next to the
     `.pre` (same name): if it has moved, the `.pre` is not the optimum on
     record and no sheet is given.
@@ -190,6 +229,11 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
         if subprocess.run([conv, "-png", "-r", "170", "-singlefile", page, base],
                           capture_output=True).returncode == 0:
             s.image = base + ".png"
+    for f in os.listdir(folder):                # the page, its image and the
+        if (f.startswith(stem + ".") or f.startswith(stem + "_")    # .out stay
+                or f == "A" + stem + ".eps") and \
+                not f.endswith((".pdf", ".png", ".out")):
+            os.remove(os.path.join(folder, f))
     return s
 
 
@@ -204,7 +248,7 @@ def sheets(models: dict[str, str], folder: str, fue: str = "") -> list[Sheet]:
 
 #: what the prose of a case does not say (the protocol, sections 3 and 6)
 _VOICE = [
-    (r"\b([Ww]e|[Oo]ur|us|I(?![(.]))\b", "first person"),
+    (r"(?<![\^_{])\b([Ww]e|[Oo]ur|us|I(?![(.,]))\b", "first person"),
     (r"\b(tried|noticed|realised|realized|turned out|surprisingly|"
      r"after several|attempts?|at first we|decided to)\b", "a verb of process"),
     (r"\b(AIC|BIC|Akaike|Schwarz|Hannan-Quinn|information criteri(?:on|a))\b",
@@ -225,10 +269,17 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
     draft must have its sheet there, and every sheet be named in the draft.
     """
     out = []
-    body = "\n".join(l for l in text.split("\n")
-                     if not l.startswith(("    ", "#", "![")))
-    key = body.find("Not named")
-    prose = body if key < 0 else body[:key]
+    keep, fenced = [], False
+    for l in text.split("\n"):                  # the prose: no heading, no
+        if l.lstrip().startswith("```"):        # block, no table, no image
+            fenced = not fenced
+        elif not fenced and not l.startswith(("    ", "#", "![", "|", "<")):
+            keep.append(l)
+    prose = "\n".join(keep)
+    key = re.search(r"^#+\s*Key to the\b.*$", text, re.M | re.I)
+    if key:                                     # the key names the files
+        prose = "\n".join(l for l in prose.split("\n")
+                          if l not in text[key.end():].split("\n"))
     for n, line in enumerate(prose.split("\n"), 1):
         for pat, what in _VOICE:
             flags = 0 if what in ("first person", "the name of a tool") else re.I
@@ -240,8 +291,9 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
                    key=lambda s: (s.split(".")[0], int(s.split(".")[1])))
     if not named:
         out.append("no model is named (MNEMONIC.NUMBER)")
-    if "Key to the record" not in text:
-        out.append("no key from the named models to the entries of the guion")
+    if not key:
+        out.append("no key from the named models to the entries of the guion "
+                   "(a section \"Key to the record\")")
     if sheets_folder:
         have = {os.path.splitext(f)[0] for f in os.listdir(sheets_folder)
                 if f.endswith(".pdf")} if os.path.isdir(sheets_folder) else set()
