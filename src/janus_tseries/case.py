@@ -208,7 +208,8 @@ def _test(r: dict) -> str:
             f"{_num(r['estadistico'])}" if r.get("estadistico") is not None
             else "no statistic")
     return (str(r.get("contraste", "?")) + (f" ({where})" if where else "")
-            + (f"; H0: {r['hipotesis']}" if r.get("hipotesis") else "")
+            + (f"; H0: {re.sub(r'^H[0₀]:\s*', '', str(r['hipotesis']))}"
+               if r.get("hipotesis") else "")
             + f"; {stat}"
             + (f", {_num(r['gl'])} d.f." if r.get("gl") is not None else "")
             + (f"; critical value (5%) {_num(r['critico'])}"
