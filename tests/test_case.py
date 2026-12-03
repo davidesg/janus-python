@@ -24,7 +24,16 @@ def _guion(tmp_path):
          "decision": "AR(1)", "rationale": "lag 1 of the pacf",
          "problems_found": "Q rejects\n at 12",
          "stats": {"loglik": 8.69, "aic": -1.0, "bic": 2.0, "sigma_a": 0.2,
-                   "q_pass": False, "nobs": 216}}]}
+                   "q_pass": False, "nobs": 216},
+         "contrastes": [
+             {"contraste": "DCD", "corrida": 1, "estadistico": 9.9},
+             {"contraste": "Shin-Fuller", "corrida": 2, "hipotesis": "rho = 1 - 4/n",
+              "estadistico": 4.16, "nombre_estadistico": "Phi_1u", "critico": 1.75,
+              "veredicto": "se rechaza:\n AR estacionario"},
+             {"contraste": "MEG", "corrida": 2, "frecuencia": 4,
+              "estadistico": None, "p_valor": 0.2}],
+         "factorizacion": [{"corrida": 1, "tipo": "complejo", "modulo": 0.84,
+                            "periodo": 3.06, "se_periodo": 0.05}]}]}
     p = tmp_path / "guion.json"
     p.write_text(json.dumps(g))
     return str(p)
@@ -45,6 +54,12 @@ def test_the_dossier_of_a_guion(tmp_path):
     assert "[2] m01  (file D_m01)" in t and "    found: Q rejects at 12" in t
     assert "loglik 8.6900" in t and "q_pass False" in t
     assert "aic" not in t and "bic" not in t      # they stay in the guion
+    # the tests art recorded, of the last run only, and the roots of the AR
+    assert ("    test: Shin-Fuller; H0: rho = 1 - 4/n; Phi_1u = 4.16; critical "
+            "value (5%) 1.75; se rechaza: AR estacionario") in t
+    assert "    test: MEG (frecuencia 4); no statistic; p = 0.2" in t
+    assert "DCD" not in t
+    assert "    root: tipo complejo, modulo 0.84, periodo 3.06, se_periodo 0.05" in t
     assert "from [1]" not in t
     (tmp_path / "no.json").write_text("[1, 2]")
     assert M.case_dossier(str(tmp_path / "no.json")).startswith("NOT READ")

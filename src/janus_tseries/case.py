@@ -69,6 +69,8 @@ class Step:
     then: str = ""              # what the guion says comes next
     figures: list[str] = field(default_factory=list)
     out: str = ""               # the .out of a model
+    tests: list[dict] = field(default_factory=list)     # as art recorded them
+    roots: list[dict] = field(default_factory=list)     # of its AR operator
 
 
 #: the statistics of a model the dossier shows. The information criteria are
@@ -108,7 +110,10 @@ def read_guion(path: str) -> tuple[str, list[Step]]:
                           str(e.get("why_adopted") or ""),
                           str(e.get("why_abandoned") or ""),
                           str(e.get("next_version") or ""), figs,
-                          str(e.get("out_path") or "")))
+                          str(e.get("out_path") or ""),
+                          [r for r in e.get("contrastes") or [] if isinstance(r, dict)],
+                          [r for r in e.get("factorizacion") or []
+                           if isinstance(r, dict)]))
     if not steps:
         raise ValueError(f"{path}: a guion with no entry")
     return str(g.get("series", "")), steps
@@ -143,6 +148,14 @@ def dossier(path: str) -> str:
                             ("abandoned", s.abandoned), ("then", s.then)):
             if text.strip():
                 L.append(f"    {label}: " + " ".join(text.split()))
+        for r in _last_run(s.tests):
+            L.append("    test: " + _test(r))
+        for r in _last_run(s.roots):
+            L.append("    root: " + ", ".join(
+                f"{k} {_num(r[k])}" for k in ("tipo", "modulo", "amortiguamiento",
+                                             "se_amortiguamiento", "periodo",
+                                             "se_periodo", "armonico")
+                if r.get(k) is not None))
         if s.figures:
             L.append("    figures: " + ", ".join(s.figures))
         if s.out:
@@ -152,6 +165,35 @@ def dossier(path: str) -> str:
                 f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}"
                 for k, v in s.stats.items()))
     return "\n".join(L)
+
+
+def _num(v) -> str:
+    return f"{v:.4g}" if isinstance(v, float) else str(v)
+
+
+def _last_run(rows: list[dict]) -> list[dict]:
+    """art appends every run of the tests to the entry; the case is written
+    from the last one."""
+    last = max((int(r.get("corrida") or 0) for r in rows), default=0)
+    return [r for r in rows if int(r.get("corrida") or 0) == last]
+
+
+def _test(r: dict) -> str:
+    """One formal test as art recorded it: name, where, H0, statistic,
+    critical value, verdict."""
+    where = ", ".join(f"{k} {_num(r[k])}" for k in ("factor", "frecuencia")
+                      if r.get(k) is not None)
+    stat = (f"{r.get('nombre_estadistico') or 'statistic'} = "
+            f"{_num(r['estadistico'])}" if r.get("estadistico") is not None
+            else "no statistic")
+    return (str(r.get("contraste", "?")) + (f" ({where})" if where else "")
+            + (f"; H0: {r['hipotesis']}" if r.get("hipotesis") else "")
+            + f"; {stat}"
+            + (f", {_num(r['gl'])} d.f." if r.get("gl") is not None else "")
+            + (f"; critical value (5%) {_num(r['critico'])}"
+               if r.get("critico") is not None else "")
+            + (f"; p = {_num(r['p_valor'])}" if r.get("p_valor") is not None else "")
+            + (f"; {' '.join(str(r['veredicto']).split())}" if r.get("veredicto") else ""))
 
 
 # --------------------------------------------------------------- the sheets
