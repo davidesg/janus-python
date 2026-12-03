@@ -491,7 +491,7 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
     key = re.search(r"^#+\s*Key to the\b.*$", text, re.M | re.I)
     if key:                                     # the key names the files
         prose = "\n".join(l for l in prose.split("\n")
-                          if l not in text[key.end():].split("\n"))
+                          if not l.strip() or l not in text[key.end():].split("\n"))
     for n, line in enumerate(re.sub(r"\[[^\]]*\]", "", prose).split("\n"), 1):
         for pat, what in _VOICE:
             flags = 0 if what in ("first person", "the name of a tool") else re.I
