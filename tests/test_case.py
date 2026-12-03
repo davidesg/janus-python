@@ -93,6 +93,18 @@ def test_the_check_of_a_draft(tmp_path):
     typed = good + "\n    (1 − 0.31 B)(1 − 0.23 B^12) N_t = a_t\n        (0.06)    (0.07)\n"
     assert case.check(typed) == ["an equation typed by hand: show the sheet of "
                                  "the model instead (its image)"]
+    # the form: plain paragraphs
+    formed = good.replace("The residual acf", "**ARMA: Model DX.2.** The residual acf")
+    assert any(f.startswith("a paragraph opens with a title in bold")
+               for f in case.check(formed))
+    assert "a list in the prose: paragraphs" in case.check(
+        good.replace("The residual acf", "- one\n- two\n\nThe residual acf"))
+    assert case.check(good.replace("DX.2 seems adequate.",
+                                   "DX.2 seems adequate in\n2021. The rest.")) == []
+    assert any("a table before the key" in f for f in case.check(
+        good.replace("## Key", "| a | b |\n|---|---|\n\n## Key")))
+    assert any("words of prose" in f for f in case.check(
+        good.replace("DX.2 seems adequate.", "word " * (case.LONG + 1))))
     assert case.check("Nothing here.\n")[0] == "no model is named (MNEMONIC.NUMBER)"
     # the sheets: one per model named, none more
     os.makedirs(tmp_path / "s")

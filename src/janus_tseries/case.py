@@ -34,6 +34,10 @@ _PROTOCOL = os.path.join(os.path.dirname(__file__), "case_protocol.md")
 #: the likelihood of a `.pre` run again may differ from its record by this
 LOGELF_TOL = 1e-4
 
+#: a difficult case has up to this many words of prose (some slack over the
+#: 2,000 of the protocol: the header and the key are not counted)
+LONG = 2300
+
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*\.[0-9]+\Z")
 
 
@@ -289,6 +293,23 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
             re.search(r"^ +\([0-9.]+\)", text, re.M):
         out.append("an equation typed by hand: show the sheet of the model "
                    "instead (its image)")
+    lines = text.split("\n")
+    if any(re.match(r"\s*(\*\*|__)[^*_]+(\*\*|__)", l) for l in lines):
+        out.append("a paragraph opens with a title in bold: plain paragraphs, "
+                   "no lead-in titles")
+    elif re.search(r"\*\*[^*]+\*\*", prose):
+        out.append("bold in the prose: none")
+    if key and any(l.startswith("|") for l in text[:key.start()].split("\n")):
+        out.append("a table before the key: the header is a plain block and "
+                   "the analysis has no tables")
+    pl = prose.split("\n")                      # an item opens a paragraph
+    if any(re.match(r"\s*([-*+]|\d{1,2}\.)\s+\S", l)
+           and (k == 0 or not pl[k - 1].strip()) for k, l in enumerate(pl)):
+        out.append("a list in the prose: paragraphs")
+    words = len(prose.split())
+    if words > LONG:
+        out.append(f"{words} words of prose: a difficult case has up to "
+                   f"{LONG}; cut the numbers that are not argument")
     for m in re.finditer(r"\[MISSING:[^\]]*\]", text):
         out.append("still missing: " + " ".join(m.group(0).split()))
     named = sorted(set(re.findall(r"\b[A-Z][A-Za-z0-9]*\.[0-9]+\b", prose)),

@@ -42,7 +42,7 @@ From the guion, build the list of NAMED MODELS:
 3. For each named model: its equation with standard errors, sigma, the
    sample, the residual diagnostics, its residual graph. That is its SHEET.
 4. For each intervention: date, type, sign, size in sigma where it is seen,
-   and its justification (section 4). If the guion gives no external fact,
+   and its justification (section 5). If the guion gives no external fact,
    ask the analyst ONCE, with the list of dates; do not invent one.
 
 Expect 5 to 11 named models for a monthly price index. If there are more,
@@ -60,7 +60,7 @@ sub-samples are checks, and the header lists every sample with its models.
 Header (data, not prose): series and source; sample; frequency; the
 PURPOSE of the model (forecasting in a service; a system with other series;
 description), since the same series may have one model for each; final model by name and by file; the DIFFICULTIES of the case, in words from the closed
-list of section 7.
+list of section 8.
 
 Opening paragraph: the result and the context, in three or four sentences.
 What the series is, what the final model says of it. A difficult case says
@@ -88,7 +88,7 @@ obtained").
 
 Closing paragraph: the final model translated into properties of the
 series: order of integration, form of the trend, kind of seasonality,
-incidents with their size. Then the defects that remain (section 5).
+incidents with their size. Then the defects that remain (section 6).
 
 After the prose, in this order: the final model; the forecasting
 performance; the key to the record; the sheets.
@@ -122,7 +122,43 @@ argued by diagnosis, by overfitting and by likelihood-ratio tests.
 Length follows doubt: a routine case is half a page and may say "by a
 process analogous to that of ..."; a hard one is five pages.
 
-## 3. The sentence
+## 3. The form
+
+A case reads as a chapter of a thesis, not as a report. The form is fixed,
+so that every case of the library looks like the others.
+
+- The title: the name of the series and its mnemonic in brackets.
+- The header: a plain block of `Label   value` lines, indented (no table):
+  Series, Source, Frequency, Purpose, Samples, Final model, Alternative (if
+  any), Difficulties, Record.
+- An opening paragraph, with no heading.
+- The analysis under headings by SAMPLE and by nothing else ("Analysis on
+  1/2002-12/2019"); with one sample, one heading, "Analysis".
+- Then the fixed headings: "The series", "Final model: NAME", "Forecasting",
+  "Key to the record", "Sheets".
+- Inside a section, PLAIN PARAGRAPHS. No bold, no italics, no lead-in title
+  at the start of a paragraph ("ARMA structure: Model X.2." is a subtitle in
+  disguise), no lists, no tables, no code formatting of file names. The
+  step a paragraph belongs to is known from what it says, not from a label.
+- The key is a plain indented block too.
+- Words, not symbols, in the prose: "standard deviations", not a sigma;
+  "period 12", "period 6", not f = 1, f = 2; "LR = 5.20, 2 d.f.".
+- LENGTH. A routine case, 300 to 600 words. A difficult one, up to 2,000.
+  A draft above that carries numbers that are not argument: the amplitude
+  of every frequency, a p value beside every statistic, the coefficients of
+  models that are not presented. Cut them; they are in the sheets and in
+  the guion.
+- A paragraph tells one step and seldom needs more than five or six
+  numbers. The p value is given only when the result is not clear.
+
+What a paragraph looks like:
+
+    The residuals of EAH.2 keep an isolated value at lag 6 (0.28 in the acf,
+    0.30 in the pacf). The complete AR(6) is specified in place of the
+    AR(1), and Model EAH.3 is obtained; its sixth coefficient is 0.29 with a
+    t value near 4.5.
+
+## 4. The sentence
 
 - Impersonal, present tense: "A step in 3/2022 is added", "The residual
   acf of EAH.2 shows", "It is concluded that". No "we", no "I", no past
@@ -156,7 +192,7 @@ process analogous to that of ..."; a hard one is five pages.
 - What belongs to the method is not explained: the case does not say what a
   test is or how an acf is read. It refers to the methods page.
 
-## 4. Interventions
+## 5. Interventions
 
 Each one, where it enters:
 
@@ -188,7 +224,7 @@ Each one, where it enters:
   external information is available".
 - Interventions tried and removed are said, in a sentence.
 
-## 5. Defects and doubts
+## 6. Defects and doubts
 
 - Every defect of the final model is declared and bounded: a Q that does
   not pass, an r_k that stands out (attributed to the pairs of residuals
@@ -202,14 +238,14 @@ Each one, where it enters:
   AR side and the MA side), repeated under overfitting and without the
   interventions that have no external ground. If it is sensitive, to what.
 
-## 6. What never appears
+## 7. What never appears
 
 Iterations, failed estimations, starting values, run times, the names of
 tools and programs, the order in which the analyst had his ideas, a model
 that was a mistake, selection by information criteria alone, praise of the
 model, recommendations.
 
-## 7. The library
+## 8. The library
 
 Each case carries its difficulties in its header, from a closed list that
 grows only by decision, for instance:
@@ -224,7 +260,7 @@ REGULARITIES across cases, rewritten whenever a case is added: what is
 common in orders of integration, in seasonality, in incidents by date.
 A reader in doubt goes from a difficulty to the cases that had it.
 
-## 8. Check before handing over
+## 9. Check before handing over
 
 - [ ] Every model named has a sheet; every sheet is named in the prose.
 - [ ] No first person, no past tense, no verb of thought, no tool name.
