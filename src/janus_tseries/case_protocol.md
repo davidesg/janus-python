@@ -134,7 +134,8 @@ so that every case of the library looks like the others.
 - The title: the name of the series and its mnemonic in brackets.
 - The header: a plain block of `Label   value` lines, indented (no table):
   Series, Source, Frequency, Purpose, Samples, Final model, Alternative (if
-  any), Difficulties, Record.
+  any), Difficulties, Units, Record. Units says, for a model in logarithms:
+  "per cent in the prose; logarithms in the sheets (0.013 is 1.3 per cent)".
 - An opening paragraph, with no heading.
 - The analysis under headings by SAMPLE and by nothing else ("Analysis on
   1/2002-12/2019"); with one sample, one heading, "Analysis".
@@ -153,7 +154,15 @@ so that every case of the library looks like the others.
   models that are not presented. Cut them; they are in the sheets and in
   the guion.
 - A paragraph tells one step and seldom needs more than five or six
-  numbers. The p value is given only when the result is not clear.
+  numbers; with more than fourteen (dates apart) it is carrying the sheet.
+  The p value is given only when the result is not clear.
+- NOTHING IS ASSERTED THAT THE RECORD DOES NOT HOLD. A statistic you
+  remember from the session of the analysis and is not in the guion, a
+  reason for a decision the guion does not give, a consequence nobody
+  computed ("this does not move the forecasts"): each is either put on
+  record first (run the test again so that it is recorded; annotate the
+  guion) or marked [MISSING: ...]. The reader must be able to go from every
+  sentence to the record.
 
 What a paragraph looks like:
 
@@ -222,8 +231,17 @@ Each one, where it enters:
   it moves the forecast itself: it is asked for more, and if kept it is
   listed among what remains open.
 - With no ground it leaves the model, and the case says so.
+- THE SENTENCE OF AN EXTERNAL FACT ALWAYS ENDS IN A BRACKET: either
+  `[source: ...]`, with the source the ANALYST gave (a publication, a
+  regulation, a press release, with its date), or `[MISSING: source]`. What
+  you know of the world by yourself is not a source: a law you remember by
+  name, an event you recall, are written as [MISSING: ...] with your guess
+  inside for the analyst to confirm ("[MISSING: source; perhaps the German
+  act that cut VAT in the second half of 2020]"), never as a fact of the
+  case. A case with sources nobody verified, which read as verified, is
+  worse than a case with holes.
 - An external fact the record gives WITHOUT its source is written, hedged,
-  and its source is marked [MISSING].
+  and its source is marked [MISSING: source].
 - With influence only: "it is kept because it is influential, although no
   external information is available".
 - Interventions tried and removed are said, in a sentence.
@@ -274,5 +292,6 @@ A reader in doubt goes from a difficulty to the cases that had it.
 - [ ] The defects of the final model are listed and bounded.
 - [ ] The closing paragraph states properties of the series, not fit.
 - [ ] Every number in the prose is in a sheet, and equal to it.
-- [ ] External facts not supplied by the analyst are marked MISSING, not
-      written.
+- [ ] Every external fact ends in [source: ...] or [MISSING: source]; no
+      source comes from your own knowledge.
+- [ ] Every statistic and every reason is in the guion or in a sheet.

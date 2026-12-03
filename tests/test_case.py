@@ -90,11 +90,14 @@ def test_the_sheet_of_a_model_is_the_page_fue_draws(tmp_path):
         case.sheet("model3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
 
 
+HEAD = "".join(f"    {h:<14}x\n" for h in case.HEADER) + "\n"
+
+
 def test_the_check_of_a_draft(tmp_path):
     # the notation of an impulse is no first person, nor is I(1)
-    assert case.check("# D\n\nIn DX.1 the series is I(1) and \u03be^I enters.\n\n"
+    assert case.check("# D\n\n" + HEAD + "In DX.1 the series is I(1) and \u03be^I enters.\n\n"
                       "## Key to the guion\n\n| DX.1 | fue m00 |\n") == []
-    good = ("# D\n\nThe residual acf of DX.1 has a value of 0.3 at lag 1, so an "
+    good = ("# D\n\n" + HEAD + "The residual acf of DX.1 has a value of 0.3 at lag 1, so an "
             "AR(1) is specified and Model DX.2 is obtained. DX.2 seems adequate.\n\n"
             "## Key to the record\n\n    DX.1 m00   DX.2 m01\n")
     assert case.check(good) == []
@@ -120,7 +123,22 @@ def test_the_check_of_a_draft(tmp_path):
         good.replace("## Key", "| a | b |\n|---|---|\n\n## Key")))
     assert any("words of prose" in f for f in case.check(
         good.replace("DX.2 seems adequate.", "word " * (case.LONG + 1))))
-    assert case.check("Nothing here.\n")[0] == "no model is named (MNEMONIC.NUMBER)"
+    # a hole is a hole however it is written; a fact needs its bracket
+    assert case.check(good.replace("DX.2 seems adequate.",
+                                   "DX.2 seems adequate [source MISSING].")) == [
+        "still missing: [source MISSING]"]
+    fact = good.replace("DX.2 seems adequate.", "It coincides with the X Act.")
+    assert any(f.startswith("an external fact with neither") for f in case.check(fact))
+    assert case.check(fact.replace("Act.", "Act [source: fue report, 2021].")) == []
+    assert case.check(fact.replace("Act.", "Act [MISSING: source].")) == [
+        "still missing: [MISSING: source]"]
+    many = good.replace("DX.2 seems adequate.", " ".join(
+        f"The value is {k}.5 in 3/2022." for k in range(case.NUMBERS + 1)))
+    assert any("numbers in one paragraph" in f for f in case.check(many))
+    assert case.check(good.replace(HEAD, "    Series   x\n\n")) == [
+        "the header lacks: Source, Frequency, Purpose, Sample, Final model, "
+        "Difficulties, Units, Record"]
+    assert "no model is named (MNEMONIC.NUMBER)" in case.check("Nothing here.\n")
     # the sheets: one per model named, none more
     os.makedirs(tmp_path / "s")
     (tmp_path / "s" / "DX1.pdf").write_text("x")

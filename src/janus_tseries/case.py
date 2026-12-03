@@ -38,6 +38,21 @@ LOGELF_TOL = 1e-4
 #: 2,000 of the protocol: the header and the key are not counted)
 LONG = 2300
 
+#: a paragraph tells one step: beyond this many numbers (dates and the names
+#: of models apart) it carries some that are not argument
+NUMBERS = 14
+#: the labels of the header of a case, in order
+HEADER = ("Series", "Source", "Frequency", "Purpose", "Sample", "Final model",
+          "Difficulties", "Units", "Record")
+#: what marks a hole, however it is written inside its brackets
+_MISSING = re.compile(r"\[[^\]\n]*\bMISSING\b[^\]]*\]", re.S)
+#: the sentence of an external fact
+_FACT = re.compile(r"\b(coincides? with|may reflect|might reflect|reflects? the|"
+                   r"is attributed to|follows the|under the [A-Z])", re.I)
+_NUMBER = re.compile(r"(?<![\w.])[-+−]?\d+(?:[.,]\d+)?(?![\w/])")
+_NOT_ARGUMENT = re.compile(r"\b\d{1,2}/\d{4}\b|\b(?:19|20)\d{2}\b|"
+                           r"\b[A-Z][A-Za-z0-9]*\.\d+\b|\[[^\]]*\]")
+
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*\.[0-9]+\Z")
 
 
@@ -477,7 +492,7 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
     if key:                                     # the key names the files
         prose = "\n".join(l for l in prose.split("\n")
                           if l not in text[key.end():].split("\n"))
-    for n, line in enumerate(prose.split("\n"), 1):
+    for n, line in enumerate(re.sub(r"\[[^\]]*\]", "", prose).split("\n"), 1):
         for pat, what in _VOICE:
             flags = 0 if what in ("first person", "the name of a tool") else re.I
             for m in re.finditer(pat, line, flags):
@@ -503,7 +518,23 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
     if words > LONG:
         out.append(f"{words} words of prose: a difficult case has up to "
                    f"{LONG}; cut the numbers that are not argument")
-    for m in re.finditer(r"\[MISSING:[^\]]*\]", text):
+    paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", prose) if p.strip()]
+    for p in paras:
+        if _FACT.search(p) and not re.search(r"\[source:[^\]]+\]", p) \
+                and not _MISSING.search(p):
+            out.append("an external fact with neither [source: ...] nor "
+                       f"[MISSING: source]: \"{p[:70]}\"")
+        n = len(_NUMBER.findall(_NOT_ARGUMENT.sub(" ", p)))
+        if n > NUMBERS:
+            out.append(f"{n} numbers in one paragraph (more than {NUMBERS}): "
+                       f"\"{p[:70]}\"")
+    blocks = _blocks(text)
+    head = next((c for k, c in blocks if k == "pre"), "")
+    have = {a.lower() for a, _ in _head(head)}
+    lack = [h for h in HEADER if not any(a.startswith(h.lower()) for a in have)]
+    if lack:
+        out.append("the header lacks: " + ", ".join(lack))
+    for m in _MISSING.finditer(text):
         out.append("still missing: " + " ".join(m.group(0).split()))
     named = sorted(set(re.findall(r"\b[A-Z][A-Za-z0-9]*\.[0-9]+\b", prose)),
                    key=lambda s: (s.split(".")[0], int(s.split(".")[1])))
