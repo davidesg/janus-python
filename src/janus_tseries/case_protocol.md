@@ -59,7 +59,7 @@ sub-samples are checks, and the header lists every sample with its models.
 
 Header (data, not prose): series and source; sample; frequency; the
 PURPOSE of the model (forecasting in a service; a system with other series;
-description); final model by name and by file; the DIFFICULTIES of the case, in words from the closed
+description), since the same series may have one model for each; final model by name and by file; the DIFFICULTIES of the case, in words from the closed
 list of section 7.
 
 Opening paragraph: the result and the context, in three or four sentences.
@@ -100,7 +100,12 @@ beside him.)
 Forecasting performance (rolling origin, comparison with a rival model) is
 a ground for a decision when the PURPOSE of the model is to forecast, and
 then the analysis says so where the decision is taken; for another purpose
-it is not. Either way it has a section of its own after the analysis, as
+it is not. It is a ground only when it DECIDED: when two models forecast
+alike, the case says "the data do not decide" and gives the criterion that
+did (simplicity, the model already in service), not "forecasting chose".
+The section says in one line what the evaluation is out of sample for: the
+parameters, always; the specification, only if no intervention or choice
+was made looking at the period evaluated. Either way it has a section of its own after the analysis, as
 the service's part of the chapter; when the analysis has already used it,
 that section refers back and adds only what is new.
 
@@ -156,13 +161,20 @@ Each one, where it enters:
      reflect", "coincides with"), never asserted as cause;
   2. INFLUENCE: without it a conclusion changes, and which one;
   3. COMPATIBILITY with a related series.
-- ADEQUACY ALONE (without the intervention the diagnosis fails, and it is
-  neither influential nor explained) is a ground that DEPENDS ON THE PURPOSE
-  of the model, and the case says which. For forecasting it is kept: a
-  residual of four sigma distorts the measures of forecast error at every
-  horizon. For a model that goes into a multivariate analysis, keeping an
-  intervention that is not influential is questionable, and the case says
-  so or removes it.
+- INFLUENCE IS MEASURED ON WHAT THE PURPOSE OF THE MODEL NEEDS, and the
+  case says which. To forecast, what matters is the innovation variance and
+  the forecasts: a residual of four sigma left in the sample inflates sigma
+  and with it every band, so its intervention is influential even if it
+  moves no parameter. For a model that goes into a system with other
+  series, what matters is the parameters and the order of integration: an
+  intervention that moves neither is not influential, and it leaves the
+  model. "Without it the diagnosis fails" is therefore not a ground of its
+  own: it is influence, or it is nothing, by the purpose.
+- THE FORM WEIGHS MORE WHEN THE PURPOSE IS TO FORECAST. An impulse with no
+  external ground only cleans sigma. A step with no external ground also
+  moves the level the forecasts start from, and near the end of the sample
+  it moves the forecast itself: it is asked for more, and if kept it is
+  listed among what remains open.
 - With no ground it leaves the model, and the case says so.
 - An external fact the record gives WITHOUT its source is written, hedged,
   and its source is marked [MISSING].
