@@ -94,6 +94,12 @@ def _href(page: str, registry: str, folder: str) -> str:
                            os.path.abspath(folder or here)).replace(os.sep, "/")
 
 
+def _case_href(case: str) -> str:
+    """The page of a case, as seen from a bulletin of the same site."""
+    from .case import CASES
+    return CASES + "/" + os.path.splitext(os.path.basename(case))[0] + ".html"
+
+
 def bulletin(svc, band: float = BAND, folder: str = "") -> str:
     """The bulletin of `svc` (a `Service`) as one page of HTML.
 
@@ -172,6 +178,9 @@ def bulletin(svc, band: float = BAND, folder: str = "") -> str:
             decl = " · ".join(x for x in (e.unit, e.source) if x)
             link = (f' · <a href="{_e(_href(e.page, svc.path, folder), quote=True)}">'
                     "page of the series</a>" if e.page else "")
+            if e.case:
+                link += (f' · <a href="{_e(_case_href(e.case), quote=True)}">'
+                         "its analysis</a>")
             B += [f'<details id="{_anchor(i, e.series)}">',
                   f"<summary><strong>{_e(e.name)}</strong>"
                   + (f" — {_e(decl)}" if decl else "") + link + "</summary>",
@@ -340,4 +349,11 @@ def write(svc, folder: str, band: float = BAND, name: str = "") -> tuple[str, st
     for path, text in zip(out, (bulletin(svc, band, folder), keys(band))):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
+    from . import case as _case                 # the cases the bulletin links to
+    here = os.path.dirname(os.path.abspath(svc.path)) if svc.path else os.getcwd()
+    for c in svc.chapters:
+        for e in c.entries:
+            if e.case:
+                _case.write_page(os.path.join(here, e.case),
+                                 os.path.join(folder, _case.CASES))
     return out

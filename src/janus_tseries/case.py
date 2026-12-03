@@ -290,6 +290,157 @@ def sheets(models: dict[str, str], folder: str, fue: str = "") -> list[Sheet]:
     return [sheet(n, p, folder, fue) for n, p in models.items()]
 
 
+# ----------------------------------------------------------------- the page
+
+#: the folder of the cases inside a site, and that of the sheets next to a case
+CASES, SHEETS = "cases", "sheets"
+
+_PAGE_CSS = """
+img { width: 100%; background: #fff; border: 1px solid var(--rule); }
+dl.head { display: grid; grid-template-columns: max-content 1fr; gap: .15rem 1.2rem;
+          font-size: .92rem; margin: 1rem 0 1.4rem; padding: .7rem .9rem;
+          border-left: 4px solid var(--rule); }
+dl.head dt { margin: 0; font-weight: 600; font-family: system-ui, sans-serif;
+             font-size: .8rem; letter-spacing: .04em; text-transform: uppercase;
+             color: var(--soft); padding-top: .15rem; }
+dl.head dd { margin: 0; }
+.miss { background: var(--signal-bg); color: var(--signal);
+        font: .82rem ui-monospace, Menlo, Consolas, monospace; }
+main.case { max-width: 48rem; }
+"""
+
+
+def _blocks(text: str) -> list[tuple[str, object]]:
+    """The few forms a case has: ("h1"|"h2"|"p"|"pre"|"img", content)."""
+    L, out, i = text.split("\n"), [], 0
+    while i < len(L):
+        l = L[i]
+        if l.startswith("# "):
+            out.append(("h1", l[2:].strip())); i += 1
+        elif l.startswith("## "):
+            out.append(("h2", l[3:].strip())); i += 1
+        elif l.startswith("!["):
+            m = re.match(r"!\[(.*?)\]\((.*?)\)", l)
+            if m:
+                out.append(("img", (m.group(1), m.group(2))))
+            i += 1
+        elif l.startswith("    "):
+            b = []
+            while i < len(L) and (L[i].startswith("    ") or (
+                    not L[i].strip() and i + 1 < len(L)
+                    and L[i + 1].startswith("    "))):
+                b.append(L[i][4:]); i += 1
+            out.append(("pre", "\n".join(b)))
+        elif not l.strip():
+            i += 1
+        else:
+            b = []
+            while i < len(L) and L[i].strip() and \
+                    not L[i].startswith(("#", "    ", "![")):
+                b.append(L[i]); i += 1
+            out.append(("p", " ".join(b)))
+    return out
+
+
+def _head(block: str) -> list[tuple[str, str]]:
+    """The header of a case: `Label   value` lines, a value going on in the
+    lines that begin further in."""
+    rows: list[list[str]] = []
+    for l in block.split("\n"):
+        m = re.match(r"(\S(?:.*?\S)?)\s{2,}(\S.*)$", l)
+        if m and not l.startswith(" "):
+            rows.append([m.group(1), m.group(2).strip()])
+        elif rows and l.strip():
+            rows[-1][1] += " " + l.strip()
+    return [(a, b) for a, b in rows]
+
+
+def html(md: str, sheets: str = "") -> str:
+    """The case in the file `md` as one page of HTML, in the style of the
+    bulletin. sheets: the folder its images are in, as seen from the page;
+    the one written in the case when empty.
+
+    The page ends with the sheets of every named model, folded, taken from
+    the folder `sheets` next to the case: a section "Sheets" written by hand
+    in the case is left out.
+    """
+    from html import escape as e
+    from . import page as _page
+    with open(md, encoding="utf-8") as fh:
+        text = fh.read()
+    cut = re.search(r"^##\s*Sheets\b.*$", text, re.M)
+    if cut:
+        text = text[:cut.start()]
+    here = os.path.join(os.path.dirname(os.path.abspath(md)), SHEETS)
+
+    def inl(t: str) -> str:
+        return re.sub(r"\[(MISSING:[^\]]*)\]", r'<span class="miss">[\1]</span>',
+                      e(t, quote=False))
+
+    def src(ref: str) -> str:
+        return (sheets.rstrip("/") + "/" + os.path.basename(ref)) if sheets else ref
+
+    B, title, first = [], os.path.basename(md), True
+    for kind, c in _blocks(text):
+        if kind == "h1":
+            title = c
+            B.append(f"<h1>{inl(c)}</h1>")
+        elif kind == "h2":
+            B.append(f"<h2>{inl(c)}</h2>")
+        elif kind == "p":
+            B.append(f"<p>{inl(c)}</p>")
+        elif kind == "img":
+            alt, ref = c
+            B.append(f'<p><a href="{e(src(ref)[:-4] + ".pdf", quote=True)}">'
+                     f'<img src="{e(src(ref), quote=True)}" alt="{e(alt, quote=True)}">'
+                     "</a></p>")
+        elif first and _head(c):
+            B.append('<dl class="head">' + "".join(
+                f"<dt>{inl(a)}</dt><dd>{inl(b)}</dd>" for a, b in _head(c)) + "</dl>")
+        else:
+            B.append(f"<pre>{e(c, quote=False)}</pre>")
+        if kind == "pre":
+            first = False
+    names = sorted((f[:-4] for f in os.listdir(here) if f.endswith(".png")),
+                   key=lambda s: (re.sub(r"\d+$", "", s),
+                                  int((re.search(r"\d+$", s) or [0])[0]))
+                   ) if os.path.isdir(here) else []
+    if names:
+        B.append("<h2>Sheets</h2>")
+        for n in names:
+            ref = src(SHEETS + "/" + n + ".png")
+            B += ["<details>", f"<summary>{e(re.sub(r'(\d+)$', r'.\1', n))}</summary>",
+                  f'<a href="{e(ref[:-4] + ".pdf", quote=True)}"><img src="'
+                  f'{e(ref, quote=True)}" alt="Sheet of {e(n)}"></a>', "</details>"]
+    doc = _page._doc(title, B)
+    return doc.replace("</style>", _PAGE_CSS + "</style>", 1).replace(
+        "<main>", '<main class="case">', 1)
+
+
+def write_page(md: str, folder: str) -> str:
+    """Write the page of a case in `folder` (the `cases` of a site), with its
+    sheets in a folder of its own next to it; the path of the page.
+
+    case/EA_HICP.md and case/sheets/  ->  FOLDER/EA_HICP.html and
+    FOLDER/EA_HICP/ (the images and the PDF of each sheet).
+    """
+    if not os.path.isfile(md):
+        raise ValueError(f"{md}: no such case")
+    stem = os.path.splitext(os.path.basename(md))[0]
+    here = os.path.join(os.path.dirname(os.path.abspath(md)), SHEETS)
+    os.makedirs(folder, exist_ok=True)
+    if os.path.isdir(here):
+        dest = os.path.join(folder, stem)
+        os.makedirs(dest, exist_ok=True)
+        for f in sorted(os.listdir(here)):
+            if f.endswith((".png", ".pdf")):
+                shutil.copyfile(os.path.join(here, f), os.path.join(dest, f))
+    out = os.path.join(folder, stem + ".html")
+    with open(out, "w", encoding="utf-8") as fh:
+        fh.write(html(md, stem))
+    return out
+
+
 # ---------------------------------------------------------------- the check
 
 #: what the prose of a case does not say (the protocol, sections 3 and 6)

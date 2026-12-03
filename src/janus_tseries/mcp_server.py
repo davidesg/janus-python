@@ -137,6 +137,12 @@ write the prose, in English; janus writes none of it. In order:
      up a fact or a source.
   5. case_check(case, sheets_folder) until it finds nothing, then hand the
      draft to the analyst, who corrects it.
+WHERE a case lives: next to the guion of its series, in a folder `case`:
+models/SERIES/case/SERIES.md and models/SERIES/case/sheets/ (give that
+folder to model_sheets). The registry of the service points to it
+(`case = "models/SERIES/case/SERIES.md"` in the series) and the cycle then
+writes its page in SITE/cases/ and links it from the bulletin; case_page
+writes the page alone, to read a draft.
 """
 
 
@@ -567,6 +573,24 @@ def case_check(case: str, sheets_folder: str = "") -> str:
     return f"{len(found)} to see:\n" + "\n".join("  " + f for f in found)
 
 
+def case_page(case: str, folder: str) -> str:
+    """Write the page of a case, to read it as it will be published.
+
+    case: the file of the case (Markdown), with its sheets in the folder
+    `sheets` next to it. folder: where the page goes (CASE.html, and a folder
+    CASE/ with the sheets). The page ends with the sheets of every named
+    model, folded. A service does this by itself: a series of the registry
+    that declares `case = "models/SERIES/case/SERIES.md"` has its page
+    written in SITE/cases/ at every run of the cycle, and the bulletin links
+    to it.
+    """
+    from . import case as _case
+    try:
+        return "Page: " + _case.write_page(case, folder)
+    except (OSError, ValueError) as e:
+        return f"NOT WRITTEN: {e}"
+
+
 def tracking_history(evaluation: str, out: str, series: str, start_year: int,
                      start_period: int = 1, freq: int = 12, log: bool = True,
                      actuals: str = "", band: float = BAND) -> str:
@@ -617,6 +641,7 @@ def main() -> None:
     server.tool()(case_dossier)
     server.tool()(model_sheets)
     server.tool()(case_check)
+    server.tool()(case_page)
     server.run()
 
 

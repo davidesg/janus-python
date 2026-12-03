@@ -15,6 +15,10 @@
   each named model (residuals, acf and pacf, the equation with the standard
   error under each coefficient), from its `.pre`. The likelihood of the run
   must be that of the `.out` on record, or the sheet is refused.
+- `case.html`, `case.write_page` and `case_page`: the case as a page, its
+  header as a table of data, what is [MISSING] marked, the sheets folded at
+  the end. A series of the registry declares `case = "FILE.md"`; the cycle
+  writes its page in `site/cases/` and the bulletin links to it.
 - `case.check` and `case_check`: what the form of a draft still lacks
   (first person, verbs of process, information criteria, names of tools,
   what is [MISSING], models without a sheet).

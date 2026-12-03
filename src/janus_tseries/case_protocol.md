@@ -55,6 +55,10 @@ each comes from (G1, G2), since their labels repeat. A change of sample is
 a decision like the others: it is argued where it is taken, the estimates on
 sub-samples are checks, and the header lists every sample with its models.
 
+WHERE IT IS WRITTEN. Next to the guion of the series, in a folder `case`:
+`case/SERIES.md` and the sheets in `case/sheets/`. The service finds it
+there (the key `case` of the series in its registry).
+
 ## 2. The structure of a case
 
 Header (data, not prose): series and source; sample; frequency; the
@@ -91,17 +95,17 @@ series: order of integration, form of the trend, kind of seasonality,
 incidents with their size. Then the defects that remain (section 6).
 
 After the prose, in this order: the final model; the forecasting
-performance; the key to the record; the sheets.
+performance; the key to the record.
 
 THE FINAL MODEL IS SHOWN BY ITS SHEET, as an image. Never type an equation
 by hand, in the prose or in a block: a transcription misplaces a standard
 error or a sign sooner or later, and the sheet is the model as estimated.
 Under the image, one sentence on how to read it and its sample.
 
-"Key to the record" comes at the end, just before the sheets: each named
-model with the entry and the file of the guion it is. Then "Sheets": the
-sheets of all the named models, folded (in Markdown, `<details>` around
-the image).
+"Key to the record" comes last: each named model with the entry and the
+file of the guion it is. The sheets of all the named models are not written
+into the case: its page shows them after the key, folded, from the folder
+`sheets`.
 
 Forecasting performance (rolling origin, comparison with a rival model) is
 a ground for a decision when the PURPOSE of the model is to forecast, and
@@ -135,7 +139,7 @@ so that every case of the library looks like the others.
 - The analysis under headings by SAMPLE and by nothing else ("Analysis on
   1/2002-12/2019"); with one sample, one heading, "Analysis".
 - Then the fixed headings: "The series", "Final model: NAME", "Forecasting",
-  "Key to the record", "Sheets".
+  "Key to the record".
 - Inside a section, PLAIN PARAGRAPHS. No bold, no italics, no lead-in title
   at the start of a paragraph ("ARMA structure: Model X.2." is a subtitle in
   disguise), no lists, no tables, no code formatting of file names. The

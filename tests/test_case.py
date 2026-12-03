@@ -132,3 +132,51 @@ def test_the_check_of_a_draft(tmp_path):
     assert M.case_check(str(tmp_path / "c.md")).startswith("Nothing found")
     assert M.case_check(str(tmp_path / "c.md"), str(tmp_path / "s")).startswith("2 to see")
     assert M.case_check("nowhere.md").startswith("NOT READ")
+
+
+def test_the_page_of_a_case_and_its_place_in_a_service(tmp_path):
+    """case/D.md with its sheets -> cases/D.html with them in cases/D/, and
+    the bulletin of the service links to it."""
+    from janus_tseries import read_service
+    here = os.path.dirname(__file__)
+    shutil.copytree(os.path.join(here, "data", "fuf"), tmp_path / "fuf")
+    out = sorted(f for f in os.listdir(tmp_path / "fuf") if f.endswith(".out"))[0]
+    cdir = tmp_path / "models" / "D" / "case"
+    os.makedirs(cdir / "sheets")
+    for n in ("DX1", "DX2", "DX10"):
+        (cdir / "sheets" / (n + ".png")).write_bytes(b"png")
+        (cdir / "sheets" / (n + ".pdf")).write_bytes(b"pdf")
+    (cdir / "D.md").write_text(
+        "# A price index (DX)\n\n    Series        D: an index\n"
+        "                  of prices\n    Purpose       forecasting\n\n"
+        "The index is modelled in logarithms.\n\n## Analysis\n\n"
+        "Model DX.2 is obtained. [MISSING: the source.]\n\n"
+        "## Final model: DX.2\n\n![Sheet of DX.2](sheets/DX2.png)\n\n"
+        "## Key to the record\n\n    DX.1 m00   DX.2 m01\n\n"
+        "## Sheets\n\n<details>by hand</details>\n")
+    page = case.write_page(str(cdir / "D.md"), str(tmp_path / "site" / "cases"))
+    assert page == str(tmp_path / "site" / "cases" / "D.html")
+    assert sorted(os.listdir(tmp_path / "site" / "cases" / "D")) == sorted(
+        n + e for n in ("DX1", "DX2", "DX10") for e in (".pdf", ".png"))
+    h = open(page).read()
+    assert "<title>A price index (DX)</title>" in h
+    assert "<dt>Series</dt><dd>D: an index of prices</dd>" in h
+    assert '<span class="miss">[MISSING: the source.]</span>' in h
+    assert '<a href="D/DX2.pdf"><img src="D/DX2.png" alt="Sheet of DX.2"></a>' in h
+    assert "<pre>DX.1 m00   DX.2 m01</pre>" in h and "by hand" not in h
+    # the sheets after the key, in the order of the models
+    assert [m for m in __import__("re").findall(r"<summary>(.*?)</summary>", h)] == [
+        "DX.1", "DX.2", "DX.10"]
+    assert M.case_page(str(cdir / "D.md"), str(tmp_path / "p")).startswith("Page: ")
+    assert M.case_page("nowhere.md", str(tmp_path / "p")).startswith("NOT WRITTEN")
+    # in a service
+    reg = tmp_path / "s.toml"
+    reg.write_text("name = 'S'\n[[chapter]]\ntitle = 'P'\n[[chapter.series]]\n"
+                   f"out = 'fuf/{out}'\ncase = 'models/D/case/D.md'\n")
+    svc = read_service(str(reg))
+    index, _ = svc.write_html(str(tmp_path / "web"))
+    assert '<a href="cases/D.html">its analysis</a>' in open(index).read()
+    assert os.path.exists(tmp_path / "web" / "cases" / "D.html")
+    reg.write_text(reg.read_text().replace("case/D.md", "case/no.md"))
+    with pytest.raises(ValueError, match="does not exist"):
+        read_service(str(reg))

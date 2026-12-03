@@ -20,6 +20,8 @@ that heading blank; the registry holds it. A TOML file:
     comments = "S3/2020 -1.2"
     page     = "prices/IPC_ES.png"    # the page the engine drew, if any: a
                                       # file relative to this one, or a URL
+    case     = "models/IPC_ES/case/IPC_ES.md"   # its analysis written up, if
+                                      # any: the bulletin links to its page
 
 A series the cycle forecasts (see `cycle`) declares, instead of `out`, its
 `model` (fuf's input of the estimation window) and its `data` (to date).
@@ -69,6 +71,7 @@ class Entry:
     source: str = ""
     comments: str = ""
     page: str = ""
+    case: str = ""              # its analysis written up (see `case`)
     model: str = ""             # fuf's input of the estimation window, and
     data: str = ""              # the series to date: the cycle writes `out`
     report: ForecastReport | None = None
@@ -334,7 +337,7 @@ def _flags() -> str:
 
 
 _KEYS = {"out", "series", "title", "unit", "source", "comments", "page", "model",
-         "data"}
+         "data", "case"}
 
 
 def _raw(path: str) -> tuple[dict, str]:
@@ -398,6 +401,9 @@ def read_service(path: str) -> Service:
                 p = None
             if "out" not in s:
                 raise ValueError(f"{path}: a series of {ch.title!r} without its `out`")
+            if "case" in s and not os.path.isfile(os.path.join(here, str(s["case"]))):
+                raise ValueError(f"{path}: the case {s['case']} does not exist: "
+                                 "write it, or take the key away")
             e = Entry(**{k: str(v) for k, v in s.items()})
             reps = read_reports(os.path.join(here, e.out))
             if e.series:
