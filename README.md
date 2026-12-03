@@ -200,12 +200,22 @@ of the service is made of the definitive ones only.
 `provisional = "skip"` at the top of the registry leaves the advance
 figures out altogether, and `"use"` takes them as data like the others.
 
-The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has twelve tools:
+The MCP server (`janus`, with the extra `janus-tseries[mcp]`) has sixteen tools:
 `compare_forecasts`, `compare_models`, `forecast_report`, which reads back
 the FORECAST REPORT of any engine's `.out`, `summary_table`,
 `tracking_table`, `tracking_history`, `service_bulletin`, `bulletin_page`,
 `evaluate_univariate`, `run_cycle`, `archive_service`
-and `service_record`.
+`service_record`, and for the written case of a series `case_protocol`,
+`case_dossier`, `model_sheets` and `case_check`.
+
+**The case of a series.** Behind each model of a service there is its
+analysis, written up. The guion the analysis kept is the exhaustive record;
+the case is written from it by the assistant that made the analysis: the
+models that embody a decision, each with a name (`EAH.3`), and the argument
+from one to the next. janus gives the protocol (`case_protocol`), the
+dossier of the guion (`case_dossier`), the sheet of each named model as fue
+draws it from its `.pre` (`model_sheets`; `$JANUS_FUE` or the PATH), and a
+check of the draft (`case_check`). It writes none of the prose.
 
 The bulletin is also a page of HTML (`Service.html`, `Service.write_html`,
 tool `bulletin_page`): one file that stands alone, signals first, then each

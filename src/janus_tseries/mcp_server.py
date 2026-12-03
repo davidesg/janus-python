@@ -4,6 +4,8 @@ The library needs nothing; the server needs `mcp` (the extra `janus-tseries[mcp]
 """
 from __future__ import annotations
 
+import os
+
 from .archive import read_archive
 from .compare import (MATERIAL, NotComparable, compare, compare_several,
                       table_several)
@@ -115,6 +117,26 @@ A BIAS of one sign at every horizon is a level the model
 has not caught up with. With few origins on record say so: a record of six
 months is an anecdote, and horizons overlap (N errors are not N independent
 ones).
+
+THE CASE OF A SERIES. A service has a catalogue of models and, behind each
+model, its analysis written up. When an analysis ends (in art, mtram or
+sima), offer to write its case. Two layers of one whole: the GUION is the
+exhaustive record and is kept whole; the CASE is written from it, with the
+models that embody a decision and the argument from one to the next. YOU
+write the prose, in English; janus writes none of it. In order:
+  1. case_protocol: read it whole before writing a line. It is the rule.
+  2. case_dossier(guion): every entry of the guion. Choose the models that
+     get a name (MNEMONIC.NUMBER); the others are checks.
+  3. model_sheets({name: its .pre}, folder): the page fue draws for each
+     named model (residuals, acf, the equation with the standard error under
+     each coefficient). Read each sheet: the numbers of the prose come from
+     the sheets and the guion, never from memory.
+  4. Write the case. What the record does not hold (the statistic of a test,
+     the external fact of an intervention and its source) is marked
+     [MISSING: ...] and asked of the analyst ONCE, all together. Never make
+     up a fact or a source.
+  5. case_check(case, sheets_folder) until it finds nothing, then hand the
+     draft to the analyst, who corrects it.
 """
 
 
@@ -467,6 +489,84 @@ def service_record(archive: str = "", series: str = "", band: float = BAND,
         return f"NOT READ: {e}"
 
 
+def case_protocol() -> str:
+    """The protocol for writing up the case of a series: what a case is, the
+    dossier, the structure, the sentence, interventions, defects, what never
+    appears, the library of cases, and the check before handing over. Read it
+    whole before writing; it is drawn from how the theses of the school
+    write their cases."""
+    from . import case
+    return case.protocol()
+
+
+def case_dossier(guion: str) -> str:
+    """The guion of an analysis as the writer of its case needs it.
+
+    guion: the `guion.json` the analysis kept (art, mtram, sima). Every
+    entry in order: its decision, its reason, what was found wrong, the
+    statistics of its model and the name of its files. Information criteria
+    are left out: they do not enter a case.
+    """
+    from . import case
+    try:
+        return case.dossier(guion)
+    except (OSError, ValueError) as e:
+        return f"NOT READ: {e}"
+
+
+def model_sheets(models: dict[str, str], folder: str, fue: str = "") -> str:
+    """The sheet of each named model of a case, drawn by fue.
+
+    models: {name in the case: path of its `.pre`}, the name as
+    MNEMONIC.NUMBER ("EAH.11"). folder: where the sheets go (EAH11.pdf, and
+    EAH11.png when pdftocairo is installed, EAH11.out). fue: the program;
+    $JANUS_FUE or the one in the PATH when empty (1.14 or later).
+
+    A sheet is the page of the model: standardised residuals, their acf and
+    pacf with Q, the equation with the standard error under each
+    coefficient, the residuals beyond three standard deviations. fue runs
+    the `.pre` again; its likelihood must be the one of the `.out` on record
+    next to it, or the sheet is refused: a `.pre` that moves is not the
+    optimum the guion speaks of.
+    """
+    from . import case
+    L = []
+    for name, pre in models.items():
+        try:
+            s = case.sheet(name, pre, folder, fue)
+        except (OSError, ValueError) as e:
+            L.append(f"{name}: NO SHEET: {e}")
+            continue
+        L.append(f"{name}: {s.page}" + (f" (and {os.path.basename(s.image)})"
+                                        if s.image else "")
+                 + f"; likelihood {s.logelf:.4f}"
+                 + (", as on record" if s.record is not None
+                    else ", NOT CHECKED: no .out next to the .pre"))
+    return "\n".join(L) if L else "NO SHEET: no model named"
+
+
+def case_check(case: str, sheets_folder: str = "") -> str:
+    """Check the draft of a case against the protocol before handing it over.
+
+    case: the file of the draft (Markdown). sheets_folder: where its sheets
+    are; with it, every model named must have its sheet and every sheet be
+    named. Finds what the form allows: first person, verbs of process,
+    information criteria, the computation, names of tools, certainties the
+    vocabulary does not have, what is still [MISSING], models without a
+    sheet, the key to the guion. It does not judge the argument.
+    """
+    from . import case as _case
+    try:
+        with open(case, encoding="utf-8") as fh:
+            found = _case.check(fh.read(), sheets_folder)
+    except OSError as e:
+        return f"NOT READ: {e}"
+    if not found:
+        return ("Nothing found by this check. It reads the form, not the "
+                "argument: the analyst reads the case.")
+    return f"{len(found)} to see:\n" + "\n".join("  " + f for f in found)
+
+
 def tracking_history(evaluation: str, out: str, series: str, start_year: int,
                      start_period: int = 1, freq: int = 12, log: bool = True,
                      actuals: str = "", band: float = BAND) -> str:
@@ -513,6 +613,10 @@ def main() -> None:
     server.tool()(run_cycle)
     server.tool()(archive_service)
     server.tool()(service_record)
+    server.tool()(case_protocol)
+    server.tool()(case_dossier)
+    server.tool()(model_sheets)
+    server.tool()(case_check)
     server.run()
 
 

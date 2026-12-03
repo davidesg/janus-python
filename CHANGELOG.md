@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+**The case of a series: what its written analysis is made from.**
+- A service has a catalogue of models and, behind each, its analysis written
+  up. Two layers: the guion (the exhaustive record, kept whole) and the case
+  (the models that embody a decision and the argument between them). The
+  assistant that made the analysis writes the case; janus writes no prose.
+- `case.protocol()` and the tool `case_protocol`: how a case is written
+  (drawn from how the theses of the school write theirs).
+- `case.dossier(guion)` and `case_dossier`: every entry of a guion, as the
+  writer needs it. Information criteria are left out.
+- `case.sheet`, `case.sheets` and `model_sheets`: the page fue draws for
+  each named model (residuals, acf and pacf, the equation with the standard
+  error under each coefficient), from its `.pre`. The likelihood of the run
+  must be that of the `.out` on record, or the sheet is refused.
+- `case.check` and `case_check`: what the form of a draft still lacks
+  (first person, verbs of process, information criteria, names of tools,
+  what is [MISSING], models without a sheet).
+
 **Advance figures: a provisional edition next to the definitive one.**
 - A last datum that is not final (flag `e` or `p` in the data: Eurostat's
   flash estimate) was left out by the cycle. Now the service speaks when it

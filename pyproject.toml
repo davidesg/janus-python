@@ -25,6 +25,9 @@ janus-cycle = "janus_tseries.cycle:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+janus_tseries = ["*.md"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]

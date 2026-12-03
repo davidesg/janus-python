@@ -1,0 +1,190 @@
+# Writing up a case: protocol (DRAFT 2, 3 Dec 2026)
+
+For the agent that has just finished a univariate analysis. It writes the
+chapter of the case from the guion (the record of decisions), the `.out`
+files and the figures. The chapter goes to the service and to the library
+of cases, which analysts and assistants consult when in doubt.
+
+Drawn from five doctoral theses of the school (see ESTUDIO.md; private),
+with David's decisions of 3 Dec 2026. Its home is janus.
+
+## 0. What a case is
+
+A case lets a reader REDO AND JUDGE EVERY DECISION of the analysis. It is
+not the model alone, and it is not the diary of the analyst.
+
+- The sequence of models is kept: each model that embodies a decision.
+- The analyst is removed: who thought what, in which order doubts arose,
+  what was tried by mistake, what the software did.
+- A step with no consequence for a conclusion is not told.
+
+TWO LAYERS OF ONE WHOLE. The guion is the exhaustive record: every model
+estimated, in order, with its files. It is kept and published whole, because
+documenting exhaustively is part of the method. The case is another product,
+at another level of detail: the guion FILTERED to the decisions and
+REWRITTEN as inference, evidence then action. Neither replaces the other;
+the case points to the guion (the key from each named model to its entry).
+
+## 1. Before writing: the dossier
+
+From the guion, build the list of NAMED MODELS:
+
+1. A model gets a name only if it embodies a decision (a difference, an
+   ARMA structure, a set of interventions, a seasonal treatment, a
+   simplification). Name: mnemonic of the series, a dot, a number in order of
+   appearance (`EAH.1`, `EAH.2`, ...). The guion's own version labels (i05,
+   k04) are given once, in the header, as the key to the files.
+2. Everything else in the guion is a CHECK. A check is told in one sentence,
+   by its result, without a name and without numbers of its own ("in a model
+   that is not presented, a second seasonal AR term is not significant").
+3. For each named model: its equation with standard errors, sigma, the
+   sample, the residual diagnostics, its residual graph. That is its SHEET.
+4. For each intervention: date, type, sign, size in sigma where it is seen,
+   and its justification (section 4). If the guion gives no external fact,
+   ask the analyst ONCE, with the list of dates; do not invent one.
+
+Expect 5 to 11 named models for a monthly price index. If there are more,
+some are checks.
+
+## 2. The structure of a case
+
+Header (data, not prose): series and source; sample; frequency; final model
+by name and by file; the DIFFICULTIES of the case, in words from the closed
+list of section 7.
+
+Opening paragraph: the result and the context, in three or four sentences.
+What the series is, what the final model says of it. A difficult case says
+here what the difficulty is and what will be found.
+
+Then one paragraph per named model, in this order unless the case requires
+another:
+
+1. Transformation (one sentence if common to the group).
+2. Differencing: what the graph and the acf of each difference show.
+3. Deterministic seasonality and calendar, provisional.
+4. ARMA structure, with the overfitting that supports it.
+5. Interventions, in rounds: visible incidents first, then those the
+   residuals reveal.
+6. Diagnosis.
+7. Seasonal integration, frequency by frequency.
+8. Influence of the interventions without external support on every
+   conclusion reached so far.
+9. Simplifications, each with its test.
+10. Final diagnosis, and the test of non-invertibility.
+
+Each paragraph: the judgement on the model in force, the evidence, the
+reformulation, and it ends naming the new model ("... and Model EAH.3 is
+obtained").
+
+Closing paragraph: the final model translated into properties of the
+series: order of integration, form of the trend, kind of seasonality,
+incidents with their size. Then the defects that remain (section 5).
+
+After the prose: the final model's equation, and the sheets of the named
+models, folded. (The theses keep every equation out of the text and in
+tables; here the final one is shown because the reader has no appendix open
+beside him.)
+
+Forecasting performance (rolling origin, comparison with a rival model) is
+a section of its own after the analysis, as the service's part of the
+chapter. It enters the analysis only where it was in fact the ground of a
+decision, and then it says so.
+
+Information criteria (AIC, BIC) are instruments of the analysis and stay in
+the guion. They do not appear in the case: there a choice between models is
+argued by diagnosis, by overfitting and by likelihood-ratio tests.
+
+Length follows doubt: a routine case is half a page and may say "by a
+process analogous to that of ..."; a hard one is five pages.
+
+## 3. The sentence
+
+- Impersonal, present tense: "A step in 3/2022 is added", "The residual
+  acf of EAH.2 shows", "It is concluded that". No "we", no "I", no past
+  tense for the analysis.
+- No verbs of thought or of process: not "we first tried", "we noticed",
+  "it turned out", "surprisingly", "after several attempts".
+- EVIDENCE, LOCATED, THEN ACTION, in the same sentence: which graph, of
+  which model, which lags, which dates. "The pacf of the residuals of EAH.2
+  has a value of 0.28 at lag 6, so an AR(6) is specified." Never "the
+  residuals are acceptable" without saying where that is seen.
+- Certainty from a closed vocabulary, weakest to strongest:
+  the graph "suggests"; the test "indicates"; the evidence is "marginal",
+  "ambiguous", "clear", "conclusive"; a model "seems adequate" or "shows no
+  evidence of misspecification". Never "the model is correct", "the best
+  model", "optimal".
+- A test is always written the same way: the hypothesis, the statistic with
+  its degrees of freedom and value, and the critical values when the result
+  is not clear. An ambiguous result is called ambiguous and resolved by a
+  stated criterion (simplicity, the cost of each error, influence).
+- Only the numbers that are argument go in the prose: a test statistic, a
+  size in sigma, a parameter before and after. The rest is in the sheets.
+- The name of a model is the cross-reference. Do not write "see Table".
+- No software, no convergence, no iterations, no file names in the prose.
+- What belongs to the method is not explained: the case does not say what a
+  test is or how an acf is read. It refers to the methods page.
+
+## 4. Interventions
+
+Each one, where it enters:
+
+- date, type (impulse, step, ramp, compound) and sign;
+- where it is seen (which graph, which residual) and its size in sigma;
+- ONE of three grounds for keeping it:
+  1. EXTERNAL INFORMATION: the fact, with its source, hedged ("may
+     reflect", "coincides with"), never asserted as cause;
+  2. INFLUENCE: without it a conclusion changes, and which one;
+  3. COMPATIBILITY with a related series.
+- With no ground it leaves the model, and the case says so.
+- With influence only: "it is kept because it is influential, although no
+  external information is available".
+- Interventions tried and removed are said, in a sentence.
+
+## 5. Defects and doubts
+
+- Every defect of the final model is declared and bounded: a Q that does
+  not pass, an r_k that stands out (attributed to the pairs of residuals
+  that produce it), a residual beyond three sigma, non-normality and what
+  concentrates it. Nothing the reader will see in the sheet is left without
+  comment.
+- A term kept though not significant is justified where it appears.
+- When the data do not decide, the case says so and may give two final
+  representations, each for its use.
+- Every conclusion on the order of integration is given by two routes (the
+  AR side and the MA side), repeated under overfitting and without the
+  interventions that have no external ground. If it is sensitive, to what.
+
+## 6. What never appears
+
+Iterations, failed estimations, starting values, run times, the names of
+tools and programs, the order in which the analyst had his ideas, a model
+that was a mistake, selection by information criteria alone, praise of the
+model, recommendations.
+
+## 7. The library
+
+Each case carries its difficulties in its header, from a closed list that
+grows only by decision, for instance:
+
+    sample-break, variance-break, near-seasonal-AR, masked-seasonal-AR,
+    stochastic-seasonality-by-frequency, intervention-without-external-ground,
+    cluster-of-incidents, ambiguous-order-of-integration, calendar-effect,
+    non-normal-residuals, two-representations, flash-revision
+
+The library has a methods page (said once), the cases, and a page of
+REGULARITIES across cases, rewritten whenever a case is added: what is
+common in orders of integration, in seasonality, in incidents by date.
+A reader in doubt goes from a difficulty to the cases that had it.
+
+## 8. Check before handing over
+
+- [ ] Every model named has a sheet; every sheet is named in the prose.
+- [ ] No first person, no past tense, no verb of thought, no tool name.
+- [ ] Every decision has its evidence in the same sentence, located.
+- [ ] Every intervention has one of the three grounds, or has left.
+- [ ] The order of integration: two routes, overfitting, influence.
+- [ ] The defects of the final model are listed and bounded.
+- [ ] The closing paragraph states properties of the series, not fit.
+- [ ] Every number in the prose is in a sheet, and equal to it.
+- [ ] External facts not supplied by the analyst are marked MISSING, not
+      written.

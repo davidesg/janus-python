@@ -1,0 +1,100 @@
+"""The case of a series: the dossier of its guion, the sheets, the check."""
+import json
+import os
+import shutil
+
+import pytest
+
+from janus_tseries import case
+from janus_tseries import mcp_server as M
+
+D = os.path.join(os.path.dirname(__file__), "data", "case")
+try:
+    FUE = case.find_fue()
+except ValueError:
+    FUE = ""
+needs_fue = pytest.mark.skipif(not FUE, reason="fue not found (set JANUS_FUE)")
+
+
+def _guion(tmp_path):
+    g = {"series": "D", "entries": [
+        {"version": 1, "name": "lambda", "inp_path": "", "decision": "lambda = 0",
+         "rationale": "price index", "kind": "decision", "status": "adopted"},
+        {"version": 2, "name": "m01", "inp_path": "/x/D_m01.inp",
+         "decision": "AR(1)", "rationale": "lag 1 of the pacf",
+         "problems_found": "Q rejects\n at 12",
+         "stats": {"loglik": 8.69, "aic": -1.0, "bic": 2.0, "sigma_a": 0.2,
+                   "q_pass": False, "nobs": 216}}]}
+    p = tmp_path / "guion.json"
+    p.write_text(json.dumps(g))
+    return str(p)
+
+
+def test_the_protocol_is_in_the_package():
+    t = case.protocol()
+    assert t.startswith("# Writing up a case") and "TWO LAYERS OF ONE WHOLE" in t
+    assert M.case_protocol() == t
+
+
+def test_the_dossier_of_a_guion(tmp_path):
+    series, steps = case.read_guion(_guion(tmp_path))
+    assert series == "D" and [(s.n, s.kind, s.file) for s in steps] == [
+        (1, "decision", ""), (2, "model", "D_m01")]
+    t = M.case_dossier(_guion(tmp_path))
+    assert t.startswith("DOSSIER OF D: 2 entries of the guion, 1 of them models.")
+    assert "[2] m01  (file D_m01)" in t and "    found: Q rejects at 12" in t
+    assert "loglik 8.6900" in t and "q_pass False" in t
+    assert "aic" not in t and "bic" not in t      # they stay in the guion
+    (tmp_path / "no.json").write_text("[1, 2]")
+    assert M.case_dossier(str(tmp_path / "no.json")).startswith("NOT READ")
+    assert M.case_dossier("nowhere.json").startswith("NOT READ")
+
+
+@needs_fue
+def test_the_sheet_of_a_model_is_the_page_fue_draws(tmp_path):
+    for f in ("D.pre", "D.out"):
+        shutil.copy(os.path.join(D, f), tmp_path / f)
+    s = case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+    assert os.path.basename(s.page) == "DX3.pdf" and os.path.getsize(s.page) > 1000
+    assert s.record is not None and s.logelf == pytest.approx(s.record, abs=1e-4)
+    out = M.model_sheets({"DX.3": str(tmp_path / "D.pre")}, str(tmp_path / "sheets"))
+    assert out.startswith("DX.3: ") and "as on record" in out
+    # a .pre that is not the optimum on record gives no sheet
+    rec = (tmp_path / "D.out").read_text()
+    (tmp_path / "D.out").write_text(rec.replace("logelf:   8.69", "logelf:   9.69"))
+    with pytest.raises(ValueError, match="not the optimum on record"):
+        case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+    assert "NO SHEET" in M.model_sheets({"DX.3": str(tmp_path / "D.pre")},
+                                        str(tmp_path / "sheets"))
+    # with no record next to it, it says so
+    os.remove(tmp_path / "D.out")
+    assert "NOT CHECKED" in M.model_sheets({"DX.3": str(tmp_path / "D.pre")},
+                                           str(tmp_path / "sheets"))
+    with pytest.raises(ValueError, match="MNEMONIC.NUMBER"):
+        case.sheet("model3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+
+
+def test_the_check_of_a_draft(tmp_path):
+    good = ("# D\n\nThe residual acf of DX.1 has a value of 0.3 at lag 1, so an "
+            "AR(1) is specified and Model DX.2 is obtained. DX.2 seems adequate.\n\n"
+            "## Key to the record\n\n    DX.1 m00   DX.2 m01\n")
+    assert case.check(good) == []
+    bad = ("We tried an AR(1) in DX.2 and it converged; the AIC is lower, so "
+           "it is the best model. [MISSING: the source]\n")
+    found = case.check(bad)
+    for what in ("first person", "a verb of process", "the computation",
+                 "an information criterion", "a certainty", "still missing",
+                 "no key"):
+        assert any(f.startswith(what) for f in found), what
+    assert case.check("Nothing here.\n")[0] == "no model is named (MNEMONIC.NUMBER)"
+    # the sheets: one per model named, none more
+    os.makedirs(tmp_path / "s")
+    (tmp_path / "s" / "DX1.pdf").write_text("x")
+    (tmp_path / "s" / "DX9.pdf").write_text("x")
+    found = case.check(good, str(tmp_path / "s"))
+    assert found == ["DX.2 is named and has no sheet",
+                     "the sheet DX9.pdf is of no model named in the draft"]
+    (tmp_path / "c.md").write_text(good)
+    assert M.case_check(str(tmp_path / "c.md")).startswith("Nothing found")
+    assert M.case_check(str(tmp_path / "c.md"), str(tmp_path / "s")).startswith("2 to see")
+    assert M.case_check("nowhere.md").startswith("NOT READ")
