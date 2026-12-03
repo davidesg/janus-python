@@ -101,9 +101,8 @@ Forecasting performance (rolling origin, comparison with a rival model) is
 a ground for a decision when the PURPOSE of the model is to forecast, and
 then the analysis says so where the decision is taken; for another purpose
 it is not. Either way it has a section of its own after the analysis, as
-the service's part of the chapter; when the analysis has already used it, that section refers back
-and adds only what is new. It enters the analysis only where it was in fact the ground of a
-decision, and then it says so.
+the service's part of the chapter; when the analysis has already used it,
+that section refers back and adds only what is new.
 
 Information criteria (AIC, BIC) are instruments of the analysis and stay in
 the guion. They do not appear in the case: there a choice between models is
