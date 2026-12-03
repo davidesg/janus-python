@@ -57,8 +57,9 @@ sub-samples are checks, and the header lists every sample with its models.
 
 ## 2. The structure of a case
 
-Header (data, not prose): series and source; sample; frequency; final model
-by name and by file; the DIFFICULTIES of the case, in words from the closed
+Header (data, not prose): series and source; sample; frequency; the
+PURPOSE of the model (forecasting in a service; a system with other series;
+description); final model by name and by file; the DIFFICULTIES of the case, in words from the closed
 list of section 7.
 
 Opening paragraph: the result and the context, in three or four sentences.
@@ -97,8 +98,10 @@ tables; here the final one is shown because the reader has no appendix open
 beside him.)
 
 Forecasting performance (rolling origin, comparison with a rival model) is
-a section of its own after the analysis, as the service's part of the
-chapter; when the analysis has already used it, that section refers back
+a ground for a decision when the PURPOSE of the model is to forecast, and
+then the analysis says so where the decision is taken; for another purpose
+it is not. Either way it has a section of its own after the analysis, as
+the service's part of the chapter; when the analysis has already used it, that section refers back
 and adds only what is new. It enters the analysis only where it was in fact the ground of a
 decision, and then it says so.
 
@@ -154,6 +157,13 @@ Each one, where it enters:
      reflect", "coincides with"), never asserted as cause;
   2. INFLUENCE: without it a conclusion changes, and which one;
   3. COMPATIBILITY with a related series.
+- ADEQUACY ALONE (without the intervention the diagnosis fails, and it is
+  neither influential nor explained) is a ground that DEPENDS ON THE PURPOSE
+  of the model, and the case says which. For forecasting it is kept: a
+  residual of four sigma distorts the measures of forecast error at every
+  horizon. For a model that goes into a multivariate analysis, keeping an
+  intervention that is not influential is questionable, and the case says
+  so or removes it.
 - With no ground it leaves the model, and the case says so.
 - An external fact the record gives WITHOUT its source is written, hedged,
   and its source is marked [MISSING].
