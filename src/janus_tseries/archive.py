@@ -69,10 +69,16 @@ def archive_reports(root: str, reports: list[ForecastReport]) -> list[tuple[str,
     todo: list[tuple[str, str]] = []
     out: list[tuple[str, str, bool]] = []
     clash: list[str] = []
+    seen: dict[str, str] = {}
     for r in reports:
         if not r.text:
             raise ValueError(f"{r.series}: a report with no text to keep")
         p = _path(root, r)
+        if seen.setdefault(p, r.text) != r.text:    # before anything is written
+            raise ValueError(f"two different reports of {r.series} from "
+                             f"{r.origin.strip()}: two series of the service "
+                             "have the same name. The name is the one in the "
+                             "file of each model: give each its own")
         new = _fresh(p, r.text, clash)
         if new and (p, r.text) not in todo:
             todo.append((p, r.text))

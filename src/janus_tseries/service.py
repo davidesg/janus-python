@@ -433,4 +433,14 @@ def read_service(path: str) -> Service:
         svc.chapters.append(ch)
     if not svc.chapters:
         raise ValueError(f"{path}: a registry with no chapter")
+    where: dict[str, Entry] = {}
+    for c in svc.chapters:                  # a name is a folder of the archive
+        for e in c.entries:                 # (the same report twice is one)
+            if e.series in where and where[e.series].report.text != e.report.text:
+                raise ValueError(
+                    f"{path}: two series are called {e.series} ({where[e.series].name!r} "
+                    f"and {e.name!r}). The name is the one written in the file "
+                    "of each model (or in its `.out`): give each its own, as "
+                    f"{e.series}_HSM for a shadow model")
+            where.setdefault(e.series, e)
     return svc

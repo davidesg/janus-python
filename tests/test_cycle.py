@@ -295,3 +295,35 @@ def test_an_advance_figure_gives_a_provisional_edition_next_to_the_definitive(tm
                                      + (tmp_path / "s.toml").read_text())
     c = cycle.run(reg)
     assert (c.plans[0].origin, c.plans[0].track, c.advances) == ("10/2023", False, [])
+
+
+def test_two_series_of_one_name_are_refused_before_anything_is_written(tmp_path):
+    """A shadow model whose file kept the name of the series of the service:
+    the cycle died with the raw error of the system, half archived."""
+    from janus_tseries.archive import archive_reports
+    import dataclasses
+    r, = [x for x in read_reports(os.path.join(D, "fuf", "IPC_ES_m02.out"))][:1]
+    other = dataclasses.replace(r, text=r.text + " ")
+    with pytest.raises(ValueError, match="two series of the service have the same name"):
+        archive_reports(str(tmp_path / "a"), [r, other])
+    assert not os.path.exists(tmp_path / "a")           # nothing half done
+    assert archive_reports(str(tmp_path / "a"), [r, r]) == [
+        (r.series, r.origin.strip(), True)] * 2          # the same twice is one
+    reg = tmp_path / "s.toml"
+    shutil.copy(os.path.join(D, "fuf", "IPC_ES_m02.out"), tmp_path / "a.out")
+    (tmp_path / "b.out").write_text(
+        open(os.path.join(D, "fuf", "IPC_ES_m02.out")).read().replace(
+            "LEAD TIME FOR FORECASTING", "LEAD  TIME FOR FORECASTING".replace("  ", " "), 1)
+        .replace("FORECAST REPORT", "FORECAST REPORT ", 1))
+    reg.write_text("name = 'S'\n[[chapter]]\ntitle = 'P'\n"
+                   "[[chapter.series]]\nout = 'a.out'\ntitle = 'model'\n"
+                   "[[chapter.series]]\nout = 'b.out'\ntitle = 'shadow'\n")
+    with pytest.raises(ValueError, match="two series are called IPC_ES .'model' and 'shadow'"):
+        read_service(str(reg))
+
+
+def test_a_model_file_that_is_not_there_says_what_writes_it(tmp_path):
+    with pytest.raises(ValueError, match="fue NAME -f H"):
+        cycle.read_model(str(tmp_path / "forecast_X.inp"))
+    assert "`fue NAME -f H`" in M.evaluate_univariate(
+        str(tmp_path / "forecast_X.inp"), str(tmp_path / "x.csv"), str(tmp_path / "o.csv"))

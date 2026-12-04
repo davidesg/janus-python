@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Fixed: two series of one name, and a model file that is not there.**
+- A registry with two series of the same name (a shadow model whose file
+  kept the name of the series of the service) made the cycle die with the
+  raw error of the system, "[Errno 17] File exists", after archiving the
+  first of the two. `read_service` now refuses it on reading, naming both,
+  and `archive_reports` checks before anything is written.
+- `evaluate_univariate` and the cycle, given a model file that does not
+  exist, say what writes it (`fue NAME -f H` on the estimation window).
+
 **The case of a series: what its written analysis is made from.**
 - A service has a catalogue of models and, behind each, its analysis written
   up. Two layers: the guion (the exhaustive record, kept whole) and the case

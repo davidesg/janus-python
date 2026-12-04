@@ -77,6 +77,10 @@ class Model:
 
 
 def read_model(path: str) -> Model:
+    if not os.path.isfile(path):
+        raise ValueError(f"{path}: no such file. It is fuf's input of the model: "
+                         "`fue NAME -f H`, run on the estimation window, writes "
+                         "it as forecast_NAME.inp")
     with open(path, encoding="utf-8", errors="replace") as fh:
         L = fh.read().split("\n")
     try:
