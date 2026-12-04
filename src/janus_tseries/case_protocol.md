@@ -1,4 +1,4 @@
-# Writing up a case: protocol
+# Writing up a case: protocol (version 1, 4 Dec 2026)
 
 For the agent that has just finished a univariate analysis. It writes the
 chapter of the case from the guion (the record of decisions), the `.out`
@@ -42,7 +42,7 @@ From the guion, build the list of NAMED MODELS:
 3. For each named model: its equation with standard errors, sigma, the
    sample, the residual diagnostics, its residual graph. That is its SHEET.
 4. For each intervention: date, type, sign, size in sigma where it is seen,
-   and its justification (section 5). If the guion gives no external fact,
+   and its justification (section 6). If the guion gives no external fact,
    ask the analyst ONCE, with the list of dates; do not invent one.
 
 Expect 5 to 11 named models for a monthly price index. If there are more,
@@ -64,7 +64,7 @@ there (the key `case` of the series in its registry).
 Header (data, not prose): series and source; sample; frequency; the
 PURPOSE of the model (forecasting in a service; a system with other series;
 description), since the same series may have one model for each; final model by name and by file; the DIFFICULTIES of the case, in words from the closed
-list of section 8.
+list of section 9.
 
 Opening paragraph: the result and the context, in three or four sentences.
 What the series is, what the final model says of it. A difficult case says
@@ -92,7 +92,10 @@ obtained").
 
 Closing paragraph: the final model translated into properties of the
 series: order of integration, form of the trend, kind of seasonality,
-incidents with their size. Then the defects that remain (section 6).
+incidents with their size. And what the model IMPLIES FOR THE FORECASTS:
+which components are fixed and which adapt, what the rate of change
+returns to and how fast. A list of the pieces of the model is not a
+closing; what they mean for the path ahead is. Then the defects that remain (section 7).
 
 After the prose, in this order: the final model; the forecasting
 performance; the key to the record.
@@ -111,8 +114,18 @@ Forecasting performance (rolling origin, comparison with a rival model) is
 a ground for a decision when the PURPOSE of the model is to forecast, and
 then the analysis says so where the decision is taken; for another purpose
 it is not. It is a ground only when it DECIDED: when two models forecast
-alike, the case says "the data do not decide" and gives the criterion that
-did (simplicity, the model already in service), not "forecasting chose".
+alike, the case does not write "forecasting chose".
+WHEN A FORMAL TEST AND THE REST OF THE EVIDENCE DISAGREE, the case does not
+write "the data do not decide" either: it tells the disagreement in order.
+What the test asks for; that the model which follows it and the model
+which does not are both adequate; how they compare in forecasting and on
+the longer sample; and the reason for the choice. If the reason is that
+nothing was found to change the model in service, it is said in those
+words, not dressed as a criterion.
+The section "Forecasting" ends with a paragraph, WHAT TO WATCH: for each
+defect listed in the closing, the forecast errors that would show it, and
+what would reopen the case. It is not a recommendation on the model; it is
+the handover to whoever runs the service.
 The section says in one line what the evaluation is out of sample for: the
 parameters, always; the specification, only if no intervention or choice
 was made looking at the period evaluated. Either way it has a section of its own after the analysis, as
@@ -126,7 +139,29 @@ argued by diagnosis, by overfitting and by likelihood-ratio tests.
 Length follows doubt: a routine case is half a page and may say "by a
 process analogous to that of ..."; a hard one is five pages.
 
-## 3. The form
+## 3. The sheet rules
+
+A case is read with its sheets open. Before writing the paragraph of a
+model, look at its sheet and list what a reader will see in it:
+coefficients smaller than twice their standard error, bars of the acf or
+pacf outside the bands, the residuals in its table, runs or changes of
+variance in the residual plot, a sign the external fact would not predict.
+The paragraph accounts for each item of that list, or the next model
+removes its cause. A sentence about a presented model that its sheet
+contradicts ("all the harmonics are significant", when two are not; "the
+largest value of the residual acf is within the bands", when one bar is
+out) is an error of the case, not a matter of style.
+
+- A value of the residual acf outside its band is named with its lag and,
+  where the `.out` allows it, attributed to the pairs of residuals that
+  produce it.
+- An intervention with several coefficients is described month by month as
+  the sheet has it (a rise in July, the fall in August and September), not
+  by its net effect alone.
+- The prose rounds as the sheet rounds, and calls things as the sheet
+  labels them.
+
+## 4. The form
 
 A case reads as a chapter of a thesis, not as a report. The form is fixed,
 so that every case of the library looks like the others.
@@ -171,7 +206,7 @@ What a paragraph looks like:
     AR(1), and Model EAH.3 is obtained; its sixth coefficient is 0.29 with a
     t value near 4.5.
 
-## 4. The sentence
+## 5. The sentence
 
 - Impersonal, present tense: "A step in 3/2022 is added", "The residual
   acf of EAH.2 shows", "It is concluded that". No "we", no "I", no past
@@ -189,10 +224,24 @@ What a paragraph looks like:
   model", "optimal".
 - A test that does not reject: "is not rejected", "is accepted", "is kept".
   A p value between 0.05 and 0.10 is "marginal".
-- A test is always written the same way: the hypothesis, the statistic with
-  its degrees of freedom and value, and the critical values when the result
-  is not clear. An ambiguous result is called ambiguous and resolved by a
-  stated criterion (simplicity, the cost of each error, influence).
+- A TEST IS ALWAYS WRITTEN THE SAME WAY, in this order: what is added to
+  the model or restricted in it; the hypothesis; the statistic; its
+  critical values; the conclusion in terms of the series. "An MA(1) factor
+  is added to EAH.7 together with a second regular difference. Its
+  parameter is estimated on the unit circle, so non-invertibility is not
+  rejected (statistic 0.0; critical value 1.9), and the second difference
+  is not needed." Never a statistic without the hypothesis it tests and the
+  direction in which it rejects. An ambiguous result is called ambiguous
+  and resolved by a stated criterion (simplicity, the cost of each error,
+  influence).
+- NO WORD OF THE WORKSHOP WITHOUT WHAT IT IS. The reader has not been in
+  the analysis: "witness", "route", "goes to the boundary", "the ladder"
+  mean nothing to him. Say what was estimated and what was tested.
+- SAY A THING ONCE. A result already told is not told again: of the later
+  models it is said in one sentence that it holds ("the same in EAH.2 to
+  EAH.8"), and a model gets its own sentence only when its result differs.
+  The sentences saved go to the hard steps: a routine step takes a line,
+  a hard one a paragraph.
 - UNITS. For a model in logarithms the prose gives effects in per cent
   (0.85 per cent); the sheets give the same coefficients in logarithms
   (0.0085). Say so once, in the header. Q is cited as the sheet labels it.
@@ -205,7 +254,7 @@ What a paragraph looks like:
 - What belongs to the method is not explained: the case does not say what a
   test is or how an acf is read. It refers to the methods page.
 
-## 5. Interventions
+## 6. Interventions
 
 Each one, where it enters:
 
@@ -214,17 +263,23 @@ Each one, where it enters:
 - ONE of three grounds for keeping it:
   1. EXTERNAL INFORMATION: the fact, with its source, hedged ("may
      reflect", "coincides with"), never asserted as cause;
-  2. INFLUENCE: without it a conclusion changes, and which one;
+  2. INFLUENCE: without it another parameter or a test changes, and which;
   3. COMPATIBILITY with a related series.
-- INFLUENCE IS MEASURED ON WHAT THE PURPOSE OF THE MODEL NEEDS, and the
-  case says which. To forecast, what matters is the innovation variance and
-  the forecasts: a residual of four sigma left in the sample inflates sigma
-  and with it every band, so its intervention is influential even if it
-  moves no parameter. For a model that goes into a system with other
-  series, what matters is the parameters and the order of integration: an
-  intervention that moves neither is not influential, and it leaves the
-  model. "Without it the diagnosis fails" is therefore not a ground of its
-  own: it is influence, or it is nothing, by the purpose.
+- INFLUENTIAL HAS ONE MEANING, that of the school: without the
+  intervention another parameter moves by more than one standard error, or
+  the result of a test changes. The case says which parameter or which
+  test, and by how much. That the innovation standard deviation falls, or
+  that normality is no longer rejected, is not influence: removing an
+  extreme residual always does that.
+- An intervention with no known cause that is not influential leaves the
+  model, unless THE PURPOSE OF THE MODEL IS TO FORECAST. Then it may be
+  kept FOR THE BANDS, since a residual of four standard deviations left in
+  the sample widens every one of them, and the case says so in these
+  terms: that it is not influential, that it has no known cause, and what
+  keeping it does to the innovation standard deviation. It is the first
+  item among the defects. Never "it is kept because it is influential" for
+  such a term. In a model that goes into a system with other series it
+  leaves.
 - THE FORM WEIGHS MORE WHEN THE PURPOSE IS TO FORECAST. An impulse with no
   external ground only cleans sigma. A step with no external ground also
   moves the level the forecasts start from, and near the end of the sample
@@ -246,7 +301,7 @@ Each one, where it enters:
   external information is available".
 - Interventions tried and removed are said, in a sentence.
 
-## 6. Defects and doubts
+## 7. Defects and doubts
 
 - Every defect of the final model is declared and bounded: a Q that does
   not pass, an r_k that stands out (attributed to the pairs of residuals
@@ -256,18 +311,22 @@ Each one, where it enters:
 - A term kept though not significant is justified where it appears.
 - When the data do not decide, the case says so and may give two final
   representations, each for its use.
-- Every conclusion on the order of integration is given by two routes (the
-  AR side and the MA side), repeated under overfitting and without the
-  interventions that have no external ground. If it is sensitive, to what.
+- THE ORDER OF INTEGRATION IS TESTED ON THE FINAL MODEL AND TOLD ONCE, in
+  full, on the autoregressive side and on the moving-average side, each in
+  the mould of a test. That the result is the same in the earlier models,
+  under overfitting and without the interventions that have no known cause
+  is said in one sentence, with the statistics in brackets. An earlier
+  model gets its own sentence only if its result differs. If the conclusion
+  is sensitive, to what.
 
-## 7. What never appears
+## 8. What never appears
 
 Iterations, failed estimations, starting values, run times, the names of
 tools and programs, the order in which the analyst had his ideas, a model
 that was a mistake, selection by information criteria alone, praise of the
 model, recommendations.
 
-## 8. The library
+## 9. The library
 
 Each case carries its difficulties in its header, from a closed list that
 grows only by decision, for instance:
@@ -282,16 +341,23 @@ REGULARITIES across cases, rewritten whenever a case is added: what is
 common in orders of integration, in seasonality, in incidents by date.
 A reader in doubt goes from a difficulty to the cases that had it.
 
-## 9. Check before handing over
+## 10. Check before handing over
 
 - [ ] Every model named has a sheet; every sheet is named in the prose.
 - [ ] No first person, no past tense, no verb of thought, no tool name.
 - [ ] Every decision has its evidence in the same sentence, located.
 - [ ] Every intervention has one of the three grounds, or has left.
-- [ ] The order of integration: two routes, overfitting, influence.
+- [ ] The order of integration: on the final model, both sides, once.
+- [ ] Each paragraph was written with the sheet of its model in view, and
+      nothing in it is contradicted by the sheet.
+- [ ] "Influential" only with the parameter or the test that moves.
+- [ ] No test without what was added, its hypothesis and its critical value.
+- [ ] The closing says what the model implies for the forecasts; the
+      section on forecasting ends with what to watch.
 - [ ] The defects of the final model are listed and bounded.
 - [ ] The closing paragraph states properties of the series, not fit.
-- [ ] Every number in the prose is in a sheet, and equal to it.
+- [ ] Every number about a presented model is in its sheet, and equal to it;
+      every other number is the statistic of a test and is in the guion.
 - [ ] Every external fact ends in [source: ...] or [MISSING: source]; no
       source comes from your own knowledge.
 - [ ] Every statistic and every reason is in the guion or in a sheet.

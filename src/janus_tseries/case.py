@@ -560,6 +560,18 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
         if n > NUMBERS:
             out.append(f"{n} numbers in one paragraph (more than {NUMBERS}): "
                        f"\"{p[:70]}\"")
+        if re.search(r"\binfluential\b", p, re.I) and not re.search(
+                r"standard errors?\b|\bnot influential\b|\bis not rejected\b|"
+                r"\bis rejected\b", p, re.I):
+            out.append("\"influential\" without the parameter or the test that "
+                       f"moves: \"{p[:70]}\"")
+        w = re.search(r"\b(witness|goes to the boundary|the ladder|rung)\b", p, re.I)
+        if w:
+            out.append(f"a word of the workshop (\"{w.group(0)}\"): say what was "
+                       "estimated and tested")
+    if re.search(r"^##\s*Forecasting", text, re.M | re.I) and \
+            not re.search(r"\bwhat to watch\b|\bto watch\b", text, re.I):
+        out.append("the section on forecasting does not say what to watch")
     blocks = _blocks(text)
     head = next((c for k, c in blocks if k == "pre"), "")
     have = {a.lower() for a, _ in _head(head)}

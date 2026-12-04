@@ -149,6 +149,18 @@ def test_the_check_of_a_draft(tmp_path):
     assert case.check(good.replace(HEAD, "    Series   x\n\n")) == [
         "the header lacks: Source, Frequency, Purpose, Sample, Final model, "
         "Difficulties, Units, Record"]
+    # the words that hide what was done
+    infl = good.replace("DX.2 seems adequate.", "The step is kept because it is influential.")
+    assert any(f.startswith('"influential" without') for f in case.check(infl))
+    assert case.check(good.replace(
+        "DX.2 seems adequate.", "It is influential: the AR coefficient moves by 1.8 "
+        "standard errors without it.")) == []
+    assert any("a word of the workshop" in f for f in case.check(
+        good.replace("DX.2 seems adequate.", "The witness goes to the boundary.")))
+    fc = good.replace("## Key", "## Forecasting\n\nThe ratio is 1.04.\n\n## Key")
+    assert "the section on forecasting does not say what to watch" in case.check(fc)
+    assert case.check(fc.replace("The ratio is 1.04.", "The ratio is 1.04. What to "
+                                 "watch: errors of one sign.")) == []
     assert "no model is named (MNEMONIC.NUMBER)" in case.check("Nothing here.\n")
     # the sheets: one per model named, none more
     os.makedirs(tmp_path / "s")

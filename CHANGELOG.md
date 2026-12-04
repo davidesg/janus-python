@@ -19,6 +19,14 @@
   header as a table of data, what is [MISSING] marked, the sheets folded at
   the end. A series of the registry declares `case = "FILE.md"`; the cycle
   writes its page in `site/cases/` and the bulletin links to it.
+- The protocol is version 1 (4 Dec 2026), closed after a reading of two
+  cases against the theses: the sheet rules (a paragraph accounts for what
+  its sheet shows and never contradicts it); "influential" has the one
+  meaning of the school, and a term kept for the bands of a forecasting
+  model says so; a test is written as what is added, hypothesis, statistic,
+  critical value, conclusion; no word of the workshop without what it is; a
+  result is told once; the closing says what the model implies for the
+  forecasts, and the section on forecasting ends with what to watch.
 - `case.check` and `case_check`: what the form of a draft still lacks
   (first person, verbs of process, information criteria, names of tools,
   what is [MISSING], models without a sheet).
