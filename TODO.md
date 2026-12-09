@@ -83,6 +83,21 @@ The reader is the reader of the economic press, not the specialist.
       deterministic variable of its own (several columns of data); models
       of the other engines (transfer functions, systems); an index of the
       bulletins of the site.
+- [ ] **A study of the change of seasonal profile** (David, 9 Dec 2026). In
+      five of the series of the HICP service the seasonal profile or the
+      innovation variance changes of regime (euro-area core 2010, German
+      core 2015, and the breaks the audit found in the French, Italian and
+      Spanish series), and each time the test was written by hand: by
+      sub-samples (Chow LR, variance ratio, the annual AR by halves) or with
+      harmonics times a step. The second does not fit: fue takes at most 10
+      deterministic variables of its own and the whole profile needs 11. To
+      study before any tool is written: which test (sub-samples, blocks of
+      harmonics, a dated break as a named alternative), how the date is
+      searched, what it does to the frequency-by-frequency tests (a break
+      reads as stochastic seasonality), and whether the engine's limit
+      should move (an engine change: study, C and battery, port). The tool
+      itself belongs to art; the autonomous lane never looked for a break
+      because nothing asks for one.
 - [ ] What is not statistics: the analyst's paragraph of the month and the
       explanation of each signal. The system only points at what asks for one.
 - [ ] The conditions of reuse of each institute, before redistributing data.
