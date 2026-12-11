@@ -83,6 +83,13 @@ The reader is the reader of the economic press, not the specialist.
       deterministic variable of its own (several columns of data); models
       of the other engines (transfer functions, systems); an index of the
       bulletins of the site.
+- [ ] **A protocol for the case of a system** (David, 11 Dec 2026). The
+      protocol of the case is univariate; a transfer network (mtram) or a
+      VARMA or VEC (sima) has none, and the first analysis documented with
+      janus outside the service asked for one. Before writing it: agents
+      to study ALL the multivariate analyses of the theses of the school
+      (what is told, in what order, which tables and equations), as was
+      done for the univariate chapter. To be reviewed with David first.
 - [ ] **A study of the change of seasonal profile** (David, 9 Dec 2026). In
       five of the series of the HICP service the seasonal profile or the
       innovation variance changes of regime (euro-area core 2010, German
