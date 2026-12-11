@@ -90,6 +90,18 @@ The reader is the reader of the economic press, not the specialist.
       to study ALL the multivariate analyses of the theses of the school
       (what is told, in what order, which tables and equations), as was
       done for the univariate chapter. To be reviewed with David first.
+- [ ] **sima: the guion must hold the numbers, not only the calls** (seen
+      writing the pilot cases of the silver systems, 11 Dec 2026). An
+      entry of a tool (long_run, impulse_response, estimate_vec,
+      test_restriction, identify_cross) records what was called and little
+      else ("evidence: relation 1: textbook 3.3; model 2"); the decisions
+      carry their reason, the tools do not carry their table. The half-life
+      and the responses of the case had to be taken from the transcript of
+      the session. For a case to be written from the guion alone, each
+      entry should keep the table the tool returned, or point to the file
+      that has it (the engine's .out, the job's result). A change in sima
+      (its repo, in English, by PR); the dossier of a system in janus
+      depends on it.
 - [ ] **A study of the change of seasonal profile** (David, 9 Dec 2026). In
       five of the series of the HICP service the seasonal profile or the
       innovation variance changes of regime (euro-area core 2010, German
