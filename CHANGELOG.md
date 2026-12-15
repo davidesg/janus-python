@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### The case is checked against its sheets and its guion
+
+From the review of the 21 cases written with the protocol (14 Dec 2026): most
+of their errors were sentences that the sheet of the model contradicts, and
+figures taken from memory.
+
+- `case_dossier` gives, under each model of the guion, what a reader will see
+  in its sheet (`sheet:`), read from the text output of fue: the coefficients
+  below twice their standard error, the intervention operators coefficient by
+  coefficient, the residual mean with its standard error, every residual
+  beyond three standard deviations with its date, the bars of the acf and of
+  the pacf outside the bands, Q with its lag and degrees of freedom, the
+  correlations of 0.7 or more. It says the date of the last entry of the
+  guion. New module `sheetread`.
+- `case_check`, with the folder of the sheets, reads what the draft says of
+  its models (new module `casefacts`): the residuals beyond three standard
+  deviations and the acf bars outside the bands of the final model and of the
+  alternative that the prose does not name; "within the bands", "all ...
+  significant" and "no evidence of misspecification" against the sheet; a Q,
+  a residual with its date, and a coefficient with its standard error against
+  the sheet.
+- `case_check` finds the guion of the header line "Record" from the folder
+  of the case upwards and reads it: the final model must be adopted there,
+  the case must be later than its last entry, and every likelihood ratio
+  quoted must be the statistic of a test on record or twice the difference
+  of the likelihoods of two models of the record.
+- `case_check` also reads: the difficulties against the closed list of the
+  protocol installed, the closing ("The series": what the model implies for
+  the forecasts, the defects that remain), the length with two marks (a note
+  above 2,000 words, too long above 2,500; it was one mark at 2,300), and in
+  an annual series the years are dates, not numbers of the argument.
+- `compare_forecasts` says under its first line whether the table is
+  balanced and, if it is not, that each ratio is of the n forecasts of its
+  row and how many origins have every horizon.
+
+What it finds is to be seen, not an error proved: a figure is attributed to
+the last model named in its paragraph.
+
 ### The sheets can be drawn without the program fue
 
 `model_sheets(..., engine="python")` (and `case.sheet`, `$JANUS_SHEETS`)

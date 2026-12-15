@@ -167,6 +167,8 @@ class Comparison:
     dropped_b: int = 0
     label_a: str = "A"
     label_b: str = "B"
+    complete: int = 0           # origins that have every horizon
+    balanced: bool = False      # only those were kept
 
     def verdict(self, alpha: float = 0.05, material: float = MATERIAL) -> str:
         """The rule of the suite: the larger model B is kept over its
@@ -187,11 +189,24 @@ class Comparison:
             return "worsens"
         return "no gain"
 
+    def origins_line(self) -> str:
+        """With how many origins each ratio is computed: a case that quotes
+        a ratio quotes the n of its row, not the origins of the evaluation."""
+        ns = sorted({H.n for H in self.horizons})
+        if self.balanced or (ns and ns[0] == ns[-1]):
+            return (f"Balanced: every horizon is judged on the same "
+                    f"{ns[0] if ns else self.origins} origins.")
+        return (f"NOT balanced: each ratio is of the n forecasts of its row "
+                f"(from {ns[-1]} at the shortest horizon to {ns[0]} at the "
+                f"longest); {self.complete} origins have every horizon. Quote "
+                "a ratio with the n of its row.")
+
     def table(self, alpha: float = 0.05, material: float = MATERIAL) -> str:
         a, b = self.label_a, self.label_b
         w = max(14, len(a) + 7, len(b) + 7)
         L = [f"{self.series}: {b} against {a}, the yardstick. "
              f"{self.origins} origins in common.",
+             self.origins_line(),
              "",
              f"{'h':>4}{'n':>5}{'n_eff':>7}{'RMSE ' + a:>{w}}{'RMSE ' + b:>{w}}"
              f"{'ratio':>8}{'DM':>9}{'p':>8}  reading"]
@@ -298,6 +313,11 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
         pairs = [p for p in pairs if have[p[3]] == H_all]
         if not pairs:
             raise NotComparable("no origin has every horizon: nothing balanced")
+    _all = {p[0] for p in pairs}
+    _have: dict[int, set[int]] = {}
+    for p in pairs:
+        _have.setdefault(p[3], set()).add(p[0])
+    complete = sum(1 for v in _have.values() if v == _all)
     pairs = [p[:3] for p in pairs]
     if not pairs:
         if all(r.actual is None for r in ra + rb):
@@ -307,6 +327,7 @@ def compare(a: Evaluation, b: Evaluation, series: str = "",
         raise NotComparable("no (origin, horizon) in common with a known outcome")
     out = Comparison(series=sa, label_a=labels[0], label_b=labels[1],
                      origins=sum(1 for h, *_ in pairs if h == 1),
+                     complete=complete, balanced=balanced,
                      dropped_a=len(ra) - len(pairs), dropped_b=len(rb) - len(pairs))
     for h in sorted({h for h, *_ in pairs}):
         ea = [x for hh, x, _y in pairs if hh == h]
