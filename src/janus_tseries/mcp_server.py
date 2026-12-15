@@ -520,7 +520,8 @@ def case_dossier(guion: str) -> str:
         return f"NOT READ: {e}"
 
 
-def model_sheets(models: dict[str, str], folder: str, fue: str = "") -> str:
+def model_sheets(models: dict[str, str], folder: str, fue: str = "",
+                 engine: str = "") -> str:
     """The sheet of each named model of a case, drawn by fue.
 
     models: {name in the case: path of its `.inp` (or of its `.pre`: the
@@ -528,6 +529,12 @@ def model_sheets(models: dict[str, str], folder: str, fue: str = "") -> str:
     MNEMONIC.NUMBER ("EAH.11"). folder: where the sheets go (EAH11.pdf, and
     EAH11.png when pdftocairo is installed, EAH11.out). fue: the program;
     $JANUS_FUE or the one in the PATH when empty (1.14 or later).
+    engine: who draws the page, "c" (the program fue) or "python"
+    (fue-python and pyfug: no program needed, and the coefficients of the
+    sheet are left as data in EAH11.json). Empty: the program fue, and
+    python only when there is no program. The page is the same, but in
+    Python the estimation is another run, and its standard errors may not
+    be those on record: read the "within N% of the record" of the line.
 
     A sheet is the page of the model: standardised residuals, their acf and
     pacf with Q, the equation with the standard error under each
@@ -542,12 +549,15 @@ def model_sheets(models: dict[str, str], folder: str, fue: str = "") -> str:
     L = []
     for name, pre in models.items():
         try:
-            s = case.sheet(name, pre, folder, fue)
+            s = case.sheet(name, pre, folder, fue, engine)
         except (OSError, ValueError) as e:
             L.append(f"{name}: NO SHEET: {e}")
             continue
         L.append(f"{name}: {s.page}" + (f" (and {os.path.basename(s.image)})"
                                         if s.image else "")
+                 + (f" and its coefficients ({os.path.basename(s.data)})"
+                    if s.data else "")
+                 + (" [fue-python and pyfug]" if s.engine == "python" else "")
                  + f"; likelihood {s.logelf:.4f}"
                  + (", as on record" if s.record is not None
                     else ", NOT CHECKED: no .out next to it")
