@@ -46,14 +46,17 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 
+from . import sheetread
+
 #: where the protocol is, next to this file
 _PROTOCOL = os.path.join(os.path.dirname(__file__), "case_protocol.md")
 #: the likelihood of a `.pre` run again may differ from its record by this
 LOGELF_TOL = 1e-4
 
-#: a difficult case has up to this many words of prose (some slack over the
-#: 2,000 of the protocol: the header and the key are not counted)
-LONG = 2300
+#: the words of prose of a case (the header and the key are not counted): a
+#: difficult one has up to LONG; beyond LIMIT it is too long whatever it is
+LONG = 2000
+LIMIT = 2500
 
 #: a paragraph tells one step: beyond this many numbers (dates and the names
 #: of models apart) it carries some that are not argument
@@ -69,6 +72,9 @@ _FACT = re.compile(r"\b(coincides? with|may reflect|might reflect|reflects? the|
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?\d+(?:[.,]\d+)?(?![\w/])")
 _NOT_ARGUMENT = re.compile(r"\b\d{1,2}/\d{4}\b|\b(?:19|20)\d{2}\b|"
                            r"\b[A-Z][A-Za-z0-9]*\.\d+\b|\[[^\]]*\]")
+
+#: in an annual series a year is a date, whatever its century
+_YEAR = re.compile(_NOT_ARGUMENT.pattern + r"|\b1[0-9]\d{2}\b")
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*\.[0-9]+\Z")
 
@@ -158,6 +164,12 @@ def dossier(path: str) -> str:
     writer's first task (see the protocol)."""
     series, steps = read_guion(path)
     models = [s for s in steps if s.kind == "model"]
+    try:
+        with open(path, encoding="utf-8") as fh:
+            last = max((str(e.get("timestamp") or "") for e in json.load(fh)["entries"]
+                        if isinstance(e, dict)), default="")
+    except (OSError, ValueError, KeyError, TypeError):
+        last = ""
     L = [f"DOSSIER OF {series or '?'}: {len(steps)} entries of the guion, "
          f"{len(models)} of them models.",
          f"Guion: {os.path.abspath(path)} (the paths below are relative to its "
@@ -168,7 +180,16 @@ def dossier(path: str) -> str:
          "the entry each one comes from, and two entries from the same one "
          "are alternatives, not successive steps. If its last entries send "
          "the analysis to ANOTHER guion (a new sample, a new folder), the "
-         "case is of the series: read that one too.", ""]
+         "case is of the series: read that one too.",
+         "Under each model, `sheet:` is what a reader will see in its sheet, "
+         "read from its text output: the coefficients below twice their "
+         "standard error, the residuals beyond three standard deviations, the "
+         "bars outside the bands, Q with its lag and its degrees of freedom. "
+         "A paragraph about a model says nothing this list contradicts, and "
+         "the paragraph of the final model accounts for every line of it.",
+         "The dossier is of this moment"
+         + (f": the last entry of the guion is of {last}" if last else "")
+         + ". Ask for it again if the guion gets another entry.", ""]
     for s in steps:
         L.append(f"[{s.n}] {s.name}" + (f"  (file {s.file})" if s.file else "")
                  + (f"  from [{s.parent}]" if s.parent is not None else "")
@@ -192,6 +213,13 @@ def dossier(path: str) -> str:
             L.append("    figures: " + ", ".join(s.figures))
         if s.out:
             L.append("    out: " + s.out)
+            out = s.out if os.path.isabs(s.out) else os.path.join(
+                os.path.dirname(os.path.abspath(path)), s.out)
+            try:
+                L += ["    sheet: " + l for l in
+                      sheetread.sheet_list(sheetread.read_out(out))]
+            except ValueError:
+                L.append("    sheet: its text output is not read (" + s.out + ")")
         if s.stats:
             L.append("    " + ", ".join(
                 f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}"
@@ -572,12 +600,23 @@ _VOICE = [
 ]
 
 
-def check(text: str, sheets_folder: str = "") -> list[str]:
+def difficulties() -> list[str]:
+    """The closed list of difficulties, as the protocol installed has it."""
+    m = re.search(r"from a closed list[^\n]*\n(?:[^\n]+\n)*?\n((?:    \S.*\n)+)",
+                  protocol())
+    return [w.strip() for w in m.group(1).replace("\n", " ").split(",")
+            if w.strip()] if m else []
+
+
+def check(text: str, sheets_folder: str = "", case_path: str = "") -> list[str]:
     """What a draft of a case still lacks, by the protocol. An empty list:
     nothing found by this check, which reads the form and not the argument.
 
     sheets_folder: where the sheets are; with it, every model named in the
-    draft must have its sheet there, and every sheet be named in the draft.
+    draft must have its sheet there, every sheet be named in the draft, and
+    what the draft says of each model is read against its sheet (`casefacts`).
+    case_path: the file of the draft; with it the guion of its header is
+    found and read: the final model adopted there, the likelihood ratios.
     """
     out = []
     keep, fenced = [], False
@@ -614,16 +653,22 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
            and (k == 0 or not pl[k - 1].strip()) for k, l in enumerate(pl)):
         out.append("a list in the prose: paragraphs")
     words = len(prose.split())
-    if words > LONG:
+    if words > LIMIT:
+        out.append(f"{words} words of prose, over the limit of {LIMIT}: cut "
+                   "the numbers that are not argument and what is told twice")
+    elif words > LONG:
         out.append(f"{words} words of prose: a difficult case has up to "
-                   f"{LONG}; cut the numbers that are not argument")
+                   f"{LONG}; see that every paragraph carries a decision")
     paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", prose) if p.strip()]
+    from . import casefacts
+    hd = casefacts.header(text)
+    annual = hd.get("frequency", "").lower().startswith("annual")
     for p in paras:
         if _FACT.search(p) and not re.search(r"\[source:[^\]]+\]", p) \
                 and not _MISSING.search(p):
             out.append("an external fact with neither [source: ...] nor "
                        f"[MISSING: source]: \"{p[:70]}\"")
-        n = len(_NUMBER.findall(_NOT_ARGUMENT.sub(" ", p)))
+        n = len(_NUMBER.findall((_YEAR if annual else _NOT_ARGUMENT).sub(" ", p)))
         if n > NUMBERS:
             out.append(f"{n} numbers in one paragraph (more than {NUMBERS}): "
                        f"\"{p[:70]}\"")
@@ -645,6 +690,23 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
     lack = [h for h in HEADER if not any(a.startswith(h.lower()) for a in have)]
     if lack:
         out.append("the header lacks: " + ", ".join(lack))
+    closed = difficulties()
+    said = [w.strip() for w in hd.get("difficulties", "").split(",") if w.strip()]
+    odd = [w for w in said if closed and w not in closed
+           and not w.startswith("proposed:") and w.lower() != "none"]
+    if odd:
+        out.append("difficulties that are not in the closed list of the "
+                   "protocol (write \"proposed: name\"): " + ", ".join(odd))
+    closing = re.search(r"^##\s*The series\s*$([\s\S]*?)(?=^##\s|\Z)", text, re.M)
+    if closing:
+        c = closing.group(1)
+        if "forecast" in hd.get("purpose", "").lower() and \
+                not re.search(r"\bforecast", c, re.I):
+            out.append("the closing (\"The series\") does not say what the model "
+                       "implies for the forecasts")
+        if not re.search(r"\bdefects?\b|\bremains?\b|\bnot examined\b", c, re.I):
+            out.append("the closing (\"The series\") has no paragraph of the "
+                       "defects that remain (or that none does)")
     for m in _MISSING.finditer(text):
         out.append("still missing: " + " ".join(m.group(0).split()))
     named = sorted(set(re.findall(r"\b[A-Z][A-Za-z0-9]*\.[0-9]+\b", prose)),
@@ -661,4 +723,8 @@ def check(text: str, sheets_folder: str = "") -> list[str]:
         out += [f"{want[k]} is named and has no sheet" for k in sorted(set(want) - have)]
         out += [f"the sheet {k}.pdf is of no model named in the draft"
                 for k in sorted(have - set(want))]
+        if os.path.isdir(sheets_folder):
+            facts = casefacts.load_sheets(sheets_folder, named)
+            out += casefacts.against_sheets(prose, hd, facts)
+            out += casefacts.against_record(text, prose, hd, facts, case_path)
     return out

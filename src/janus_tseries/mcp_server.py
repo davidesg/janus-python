@@ -125,8 +125,10 @@ exhaustive record and is kept whole; the CASE is written from it, with the
 models that embody a decision and the argument from one to the next. YOU
 write the prose, in English; janus writes none of it. In order:
   1. case_protocol: read it whole before writing a line. It is the rule.
-  2. case_dossier(guion): every entry of the guion. Choose the models that
-     get a name (MNEMONIC.NUMBER); the others are checks.
+  2. case_dossier(guion), AFTER the last entry of the guion: every entry,
+     and under each model what a reader will see in its sheet (`sheet:`).
+     Choose the models that get a name (MNEMONIC.NUMBER); the others are
+     checks. Write with the dossier open, not from memory of the analysis.
   3. model_sheets({name: its .inp}, folder): the page fue draws for each
      named model (residuals, acf, the equation with the standard error under
      each coefficient). Read each sheet: the numbers of the prose come from
@@ -135,8 +137,11 @@ write the prose, in English; janus writes none of it. In order:
      the external fact of an intervention and its source) is marked
      [MISSING: ...] and asked of the analyst ONCE, all together. Never make
      up a fact or a source.
-  5. case_check(case, sheets_folder) until it finds nothing, then hand the
-     draft to the analyst, who corrects it.
+  5. case_check(case, sheets_folder): the form, what the draft says of
+     each model against its sheet, and the record. See every line it finds:
+     correct the draft, or tell the analyst why the line does not apply (a
+     figure is attributed to the last model named in its paragraph). Then
+     hand the draft to the analyst, who corrects it.
 WHERE a case lives: next to the guion of its series, in a folder `case`:
 models/SERIES/case/SERIES.md and models/SERIES/case/sheets/ (give that
 folder to model_sheets). The registry of the service points to it
@@ -510,8 +515,16 @@ def case_dossier(guion: str) -> str:
 
     guion: the `guion.json` the analysis kept (art, mtram, sima). Every
     entry in order: its decision, its reason, what was found wrong, the
-    statistics of its model and the name of its files. Information criteria
-    are left out: they do not enter a case.
+    statistics of its model and the name of its files. Under each model,
+    the lines `sheet:` are what a reader will see in its sheet, read from
+    its text output: the coefficients below twice their standard error, the
+    intervention operators coefficient by coefficient, the residual mean,
+    every residual beyond three standard deviations with its date, the bars
+    of the acf and of the pacf outside their bands, Q with its lag and its
+    degrees of freedom, the correlations of 0.7 or more. Ask for the
+    dossier AFTER the last entry of the guion and write with it open: a
+    paragraph says nothing its list contradicts. Information criteria are
+    left out: they do not enter a case.
     """
     from . import case
     try:
@@ -573,16 +586,30 @@ def case_check(case: str, sheets_folder: str = "") -> str:
     """Check the draft of a case against the protocol before handing it over.
 
     case: the file of the draft (Markdown). sheets_folder: where its sheets
-    are; with it, every model named must have its sheet and every sheet be
-    named. Finds what the form allows: first person, verbs of process,
-    information criteria, the computation, names of tools, certainties the
-    vocabulary does not have, what is still [MISSING], models without a
-    sheet, the key to the guion. It does not judge the argument.
+    are. It reads THE FORM: first person, verbs of process, information
+    criteria, the computation, names of tools, certainties the vocabulary
+    does not have, what is still [MISSING], the length, the difficulties
+    against the closed list, the closing, the key to the guion.
+    With the sheets it reads WHAT THE DRAFT SAYS OF ITS MODELS against
+    their text output: every model named has its sheet; the residuals
+    beyond three standard deviations and the acf bars outside the bands of
+    the final model and of the alternative are named; "within the bands",
+    "all significant" and "no evidence of misspecification" against the
+    sheet of the model they are said of; a Q, a residual with its date and
+    a coefficient with its standard error against the sheet.
+    With the guion of the header line "Record" (found from the folder of
+    the case upwards): the final model is adopted there, the case is later
+    than its last entry, and every likelihood ratio is the statistic of a
+    test on record or twice the difference of the likelihoods of two
+    models of the record.
+    A figure is attributed to the last model named in its paragraph, so
+    what it finds is to be seen, not an error proved. It does not judge
+    the argument.
     """
     from . import case as _case
     try:
         with open(case, encoding="utf-8") as fh:
-            found = _case.check(fh.read(), sheets_folder)
+            found = _case.check(fh.read(), sheets_folder, case)
     except OSError as e:
         return f"NOT READ: {e}"
     if not found:

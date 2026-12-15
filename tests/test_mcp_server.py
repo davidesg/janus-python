@@ -70,7 +70,12 @@ def test_drvarma_alone_needs_the_data_and_takes_it():
     assert compare_forecasts(e, e, "IPC_ES").startswith("NOT COMPARABLE")
     t = compare_forecasts(e, e, "IPC_ES", actuals=data, balanced=True).splitlines()
     assert t[1].endswith("24 origins in common.")
-    assert {l.split()[1] for l in t[4:28]} == {"24"}
+    assert t[2] == "Balanced: every horizon is judged on the same 24 origins."
+    assert {l.split()[1] for l in t[5:29]} == {"24"}
+    # as the engine wrote it the long horizons have fewer origins, and it says so
+    u = compare_forecasts(e, e, "IPC_ES", actuals=data).splitlines()
+    assert u[2].startswith("NOT balanced: each ratio is of the n forecasts of its row")
+    assert "24 origins have every horizon" in u[2]
 
 
 def test_compare_models():

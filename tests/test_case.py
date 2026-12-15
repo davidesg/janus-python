@@ -101,7 +101,8 @@ def test_the_sheet_of_a_model_is_the_page_fue_draws(tmp_path):
         case.sheet("model3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"), engine="c")
 
 
-HEAD = "".join(f"    {h:<14}x\n" for h in case.HEADER) + "\n"
+HEAD = "".join(f"    {h:<14}{'calendar-effect' if h == 'Difficulties' else 'x'}\n"
+               for h in case.HEADER) + "\n"
 
 
 def test_the_check_of_a_draft(tmp_path):
@@ -171,7 +172,7 @@ def test_the_check_of_a_draft(tmp_path):
                      "the sheet DX9.pdf is of no model named in the draft"]
     (tmp_path / "c.md").write_text(good)
     assert M.case_check(str(tmp_path / "c.md")).startswith("Nothing found")
-    assert M.case_check(str(tmp_path / "c.md"), str(tmp_path / "s")).startswith("2 to see")
+    assert M.case_check(str(tmp_path / "c.md"), str(tmp_path / "s")).startswith("3 to see")   # and the guion of the header
     assert M.case_check("nowhere.md").startswith("NOT READ")
 
 
@@ -261,3 +262,130 @@ def test_the_engine_of_the_sheets(monkeypatch):
     assert case.page_engine() == "c"
     with pytest.raises(ValueError, match="python or c"):
         case.page_engine("latex")
+
+
+# ------------------------------------------- the draft against its record
+
+def _case(tmp_path, body, status="adopted", final="DX.1"):
+    """A case of one model whose sheet is the text output of tests/data."""
+    (tmp_path / "case" / "sheets").mkdir(parents=True)
+    for ext in ("out", "pdf"):
+        shutil.copy(os.path.join(D, "D.out"), tmp_path / "case" / "sheets" / f"DX1.{ext}")
+    (tmp_path / "guion.json").write_text(json.dumps({"series": "D", "entries": [
+        {"version": 1, "name": "m00", "inp_path": "/x/D.inp", "status": "dead-end",
+         "timestamp": "2026-01-01T10:00:00", "stats": {"loglik": 3.69, "nobs": 215}},
+        {"version": 2, "name": "m01", "inp_path": "/x/D.inp", "status": status,
+         "timestamp": "2026-01-02T10:00:00",
+         "stats": {"loglik": 8.69, "nobs": 215},
+         "contrastes": [{"contraste": "DCD", "corrida": 1, "estadistico": 4.16}]}]}))
+    head = HEAD.replace("Final model   x", f"Final model   {final} (entry 2)") \
+               .replace("Record        x", "Record        guion.json") \
+               .replace("Frequency     x", "Frequency     monthly")
+    text = ("# D\n\n" + head + body + "\n\n## Key to the record\n\n"
+            "    DX.1    entry 2    D\n")
+    p = tmp_path / "case" / "D.md"
+    p.write_text(text)
+    return str(p), str(tmp_path / "case" / "sheets")
+
+
+FULL = ("The residuals of DX.1 exceed three standard deviations in 11/2007 (+3.15) "
+        "and 4/2019 (+3.30), and its acf is outside the bands at lags 5, 11, 12 "
+        "and 36. Q at lag 39, 36 d.f., is 44.80.")
+
+
+def test_the_sheet_of_a_model_as_a_reader_sees_it():
+    from janus_tseries import sheetread
+    f = sheetread.read_out(os.path.join(D, "D.out"))
+    assert (f.nobs, len(f.residuals), len(f.acf), len(f.pacf)) == (215, 215, 39, 39)
+    assert [(d, round(z, 2)) for _, d, z in f.beyond(3.0)] == [
+        ("11/2007", 3.15), ("4/2019", 3.30)]
+    assert [k for k, _ in f.out_of_band("acf")] == [5, 11, 12, 36]
+    assert f.q[-1] == (39, 44.80, 36) and len(f.weak()) == 7
+    t = "\n".join(sheetread.sheet_list(f))
+    assert "7 below twice their standard error" in t
+    assert "residuals beyond three standard deviations: 2: 11/2007 (+3.15)" in t
+    assert "Q: at lag 12, 9 d.f., 23.31" in t
+    with pytest.raises(ValueError):
+        sheetread.read_out(os.path.join(D, "D.inp"))
+
+
+def test_a_case_that_says_what_its_sheet_has(tmp_path):
+    c, s = _case(tmp_path, FULL + " The first-order term enters (likelihood ratio "
+                 "10.00, 1 d.f.) and the test gives 4.16 (likelihood ratio 4.16).")
+    assert case.check(open(c).read(), s, c) == []
+
+
+def test_what_the_final_model_leaves_unsaid(tmp_path):
+    c, s = _case(tmp_path, "DX.1 shows no evidence of misspecification.")
+    f = case.check(open(c).read(), s, c)
+    assert any("residual of +3.15 in 11/2007" in x for x in f)
+    assert any("residual of +3.30 in 4/2019" in x for x in f)
+    assert any("lag 5 (-0.150), lag 11 (+0.220), lag 12 (+0.139), lag 36 (+0.171)" in x
+               and "those lags" in x for x in f)
+    assert sum("is given as adequate" in x for x in f) == 1
+
+
+def test_sentences_the_sheet_contradicts(tmp_path):
+    c, s = _case(tmp_path, FULL + " The acf of DX.1 is within the bands, and all the "
+                 "harmonics are significant. Q(36) = 51.2, and the residual of 4/2019 "
+                 "(+3.80) is the largest. Its AR term is 0.30 (0.07).")
+    f = case.check(open(c).read(), s, c)
+    assert any(x.startswith('"within the bands" of DX.1') for x in f)
+    assert any(x.startswith('"all ... significant" of DX.1; its sheet has 7') for x in f)
+    assert any(x.startswith("Q(36) = 51.2 of DX.1: its sheet has Q 23.31") for x in f)
+    assert any("4/2019 (+3.80) of DX.1: its sheet has +3.30" in x for x in f)
+    assert any(x.startswith("0.30 (0.07): no coefficient") for x in f)
+    # what the sheet has is not found: per cent or not, with its sign or not
+    c2, s2 = _case(tmp_path / "b", FULL + " The AR terms of DX.1 are 0.087 (0.067) "
+                   "and 7.7 (6.8), neither significant.")
+    assert case.check(open(c2).read(), s2, c2) == []
+
+
+def test_the_record_of_a_case(tmp_path):
+    c, s = _case(tmp_path, FULL + " The term enters (likelihood ratio 7.31).",
+                 status="exploring")
+    f = case.check(open(c).read(), s, c)
+    assert any('entry 2 (m01) of the guion, whose status is "exploring"' in x for x in f)
+    assert any(x.startswith("likelihood ratio 7.31: it is not the statistic") for x in f)
+    # an entry later than the case: the dossier is old
+    g = json.load(open(tmp_path / "guion.json"))
+    g["entries"][1].update(status="adopted", timestamp="2999-01-01T00:00:00")
+    (tmp_path / "guion.json").write_text(json.dumps(g))
+    assert any("later than the case" in x for x in case.check(open(c).read(), s, c))
+    t = open(c).read().replace("Record        guion.json", "Record        nowhere.json")
+    assert any("is not found: nowhere.json" in x for x in case.check(t, s, c))
+
+
+def test_the_closing_the_difficulties_and_the_years(tmp_path):
+    body = FULL + "\n\n## The series\n\nThe series is integrated of order one."
+    c, s = _case(tmp_path, body)
+    t = open(c).read().replace("Purpose       x", "Purpose       forecasting")
+    f = case.check(t, s, c)
+    assert any("does not say what the model implies for the forecasts" in x for x in f)
+    assert any("no paragraph of the defects" in x for x in f)
+    ok = t.replace("integrated of order one.", "integrated of order one. For the "
+                   "forecasts the profile is fixed.\n\nNo defect remains.")
+    assert not any("closing" in x for x in case.check(ok, s, c))
+    assert any("not in the closed list" in x and "my-own" in x for x in case.check(
+        t.replace("calendar-effect", "calendar-effect, my-own, proposed: other"), s, c))
+    assert "calendar-effect" in case.difficulties()
+    # in an annual series its years are dates, not numbers of the argument
+    years = " ".join(f"In {y} it falls." for y in range(1700, 1716))
+    monthly = "# D\n\n" + HEAD + "In DX.1 it holds. " + years + "\n\n## Key to the record\n"
+    assert any("numbers in one paragraph" in x for x in case.check(monthly))
+    assert not any("numbers in one paragraph" in x for x in case.check(
+        monthly.replace("Frequency     x", "Frequency     annual")))
+
+
+def test_the_dossier_lists_the_sheet_of_each_model(tmp_path):
+    g = {"series": "D", "entries": [
+        {"version": 1, "name": "m00", "inp_path": "/x/D.inp", "status": "adopted",
+         "timestamp": "2026-01-02T10:00:00", "out_path": os.path.join(D, "D.out")},
+        {"version": 2, "name": "m01", "inp_path": "/x/E.inp", "out_path": "gone.out"}]}
+    p = tmp_path / "guion.json"
+    p.write_text(json.dumps(g))
+    t = case.dossier(str(p))
+    assert "the last entry of the guion is of 2026-01-02T10:00:00" in t
+    assert "    sheet: residuals beyond three standard deviations: 2: 11/2007" in t
+    assert "    sheet: acf (bands +-0.136, 39 lags): outside at lag 5 (-0.150)" in t
+    assert "    sheet: its text output is not read (gone.out)" in t
