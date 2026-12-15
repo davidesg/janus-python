@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Version 2 of the protocol of the case
+
+`case_protocol` gives version 2, the text David approved on 14 Dec 2026 after
+the review of the 21 cases written with version 1. What changes for the
+writer: the dossier is asked for after the last entry of the guion and the
+case is written with it open; numbers come from the fields of the record;
+the paragraph of the final diagnosis is compulsory and comes from the sheet;
+one threshold (three standard deviations) for the residuals that are named;
+the last sections depend on the purpose ("Forecasting" ending in what to
+watch, "Handover to the system" ending in what reopens the case); a source
+has three states (given by the analyst, found and not verified, verified by
+whom and when); the grounds of an intervention govern how it is told; at
+most three difficulties, from a longer closed list; the header carries the
+version of the protocol.
+
+`case_check` follows it: the header line "Protocol" and its version, at most
+three difficulties, the section of the purpose, what reopens the case, "Q(33)"
+(Q is written with its lag and its degrees of freedom), the three brackets
+of a source, and the length: 2,000 words, 2,500 with two samples or two
+final representations.
+
 ### The case is checked against its sheets and its guion
 
 From the review of the 21 cases written with the protocol (14 Dec 2026): most
