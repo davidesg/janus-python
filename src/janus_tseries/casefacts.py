@@ -28,7 +28,7 @@ _PAIR = re.compile(r"(?<![\w/.+\-−])([-−]?\d+\.\d+)\s+\((\d+\.\d+)\)")
 _RESID = re.compile(r"\b(\d{1,2}/\d{4})\s*\(([+\-−]\d+\.\d+)\)")
 _QPAR = re.compile(r"\bQ\((\d+)\)\s*(?:=|is|of)\s*(\d+\.\d+)")
 _QLAG = re.compile(r"\bQ at lag (\d+)(?:,\s*(\d+) d\.f\.,?)?\s*(?:=|is|,)\s*(\d+\.\d+)")
-_LR = re.compile(r"likelihood[- ]ratios?(?:\s+(?:statistic|test|of|is|=|statistics))*"
+_LR = re.compile(r"(?:likelihood[- ]ratios?|\bLR\b)(?:\s+(?:statistic|test|of|is|=|statistics))*"
                  r"\s*((?:\d+\.\d+)(?:(?:,| and|, and)\s+\d+\.\d+)*)", re.I)
 
 
