@@ -42,6 +42,9 @@ def _guion(tmp_path):
 def test_the_protocol_is_in_the_package():
     t = case.protocol()
     assert t.startswith("# Writing up a case") and "TWO LAYERS OF ONE WHOLE" in t
+    assert t.startswith("# Writing up a case: protocol (version %s," % case.VERSION)
+    assert "DRAFT" not in t and "[B1]" not in t and "[decision" not in t
+    assert "provisional-model" in case.difficulties()
     assert M.case_protocol() == t
 
 
@@ -101,7 +104,8 @@ def test_the_sheet_of_a_model_is_the_page_fue_draws(tmp_path):
         case.sheet("model3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"), engine="c")
 
 
-HEAD = "".join(f"    {h:<14}{'calendar-effect' if h == 'Difficulties' else 'x'}\n"
+HEAD = "".join("    %-14s%s\n" % (h, {"Difficulties": "calendar-effect",
+                                       "Protocol": case.VERSION}.get(h, "x"))
                for h in case.HEADER) + "\n"
 
 
@@ -149,7 +153,7 @@ def test_the_check_of_a_draft(tmp_path):
     assert any("numbers in one paragraph" in f for f in case.check(many))
     assert case.check(good.replace(HEAD, "    Series   x\n\n")) == [
         "the header lacks: Source, Frequency, Purpose, Sample, Final model, "
-        "Difficulties, Units, Record"]
+        "Difficulties, Units, Protocol, Record"]
     # the words that hide what was done
     infl = good.replace("DX.2 seems adequate.", "The step is kept because it is influential.")
     assert any(f.startswith('"influential" without') for f in case.check(infl))
@@ -389,3 +393,38 @@ def test_the_dossier_lists_the_sheet_of_each_model(tmp_path):
     assert "    sheet: residuals beyond three standard deviations: 2: 11/2007" in t
     assert "    sheet: acf (bands +-0.136, 39 lags): outside at lag 5 (-0.150)" in t
     assert "    sheet: its text output is not read (gone.out)" in t
+
+
+def test_what_version_2_asks_of_the_form(tmp_path):
+    base = ("# D\n\n" + HEAD + "In DX.1 it holds.\n\n## Key to the record\n")
+    assert case.check(base) == []
+    f = case.check(base.replace("Purpose       x", "Purpose       forecasting"))
+    assert f == ['the purpose is forecasting and there is no section "Forecasting"']
+    f = case.check(base.replace("Purpose       x", "Purpose       a system with X"))
+    assert f == ['the purpose is a system and there is no section "Handover to the '
+                 'system"', "the case does not say what reopens it"]
+    f = case.check(base.replace("Purpose       x", "Purpose       description"))
+    assert f == ["the case does not say what reopens it"]
+    assert case.check(base.replace("Purpose       x", "Purpose       description")
+                      .replace("it holds.", "it holds. A new source reopens it.")) == []
+    assert any(x.startswith("Q(33): Q is written with its lag") for x in case.check(
+        base.replace("it holds.", "Q(33) = 37.5.")))
+    assert any("4 difficulties in the header: at most three" in x for x in case.check(
+        base.replace("calendar-effect", "calendar-effect, sample-break, "
+                     "variance-break, flash-revision")))
+    assert any("the header says protocol 1; the protocol installed is version 2" in x
+               for x in case.check(base.replace("Protocol      2", "Protocol      1")))
+    # the three states of a source
+    fact = base.replace("it holds.", "It coincides with the X Act.")
+    assert any("an external fact" in x for x in case.check(fact))
+    for b in ("[source: X, 2020]", "[source found, not verified: X, 2020]",
+              "[source verified by A, 1 Dec 2026: X, 2020]", "[MISSING: source]"):
+        got = case.check(fact.replace("Act.", "Act " + b + "."))
+        assert not any("an external fact" in x for x in got), b
+    # the length: 2,000, and 2,500 with two samples or an alternative
+    long = base.replace("it holds.", "word " * 2100)
+    assert any("2500 only with two samples" in x for x in case.check(long))
+    two = long.replace("Sample        x", "Samples       1-2 (DX.1); 1-3 (DX.1)")
+    assert not any("words of prose" in x for x in case.check(two))
+    assert any("as this one" in x for x in case.check(two.replace("word " * 2100,
+                                                                   "word " * 2600)))

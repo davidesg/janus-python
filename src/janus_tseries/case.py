@@ -54,7 +54,8 @@ _PROTOCOL = os.path.join(os.path.dirname(__file__), "case_protocol.md")
 LOGELF_TOL = 1e-4
 
 #: the words of prose of a case (the header and the key are not counted): a
-#: difficult one has up to LONG; beyond LIMIT it is too long whatever it is
+#: difficult one has up to LONG, and up to LIMIT with two samples or two
+#: final representations
 LONG = 2000
 LIMIT = 2500
 
@@ -63,7 +64,9 @@ LIMIT = 2500
 NUMBERS = 14
 #: the labels of the header of a case, in order
 HEADER = ("Series", "Source", "Frequency", "Purpose", "Sample", "Final model",
-          "Difficulties", "Units", "Record")
+          "Difficulties", "Units", "Protocol", "Record")
+#: the version of the protocol installed
+VERSION = "2"
 #: what marks a hole, however it is written inside its brackets
 _MISSING = re.compile(r"\[[^\]\n]*\bMISSING\b[^\]]*\]", re.S)
 #: the sentence of an external fact
@@ -653,18 +656,21 @@ def check(text: str, sheets_folder: str = "", case_path: str = "") -> list[str]:
            and (k == 0 or not pl[k - 1].strip()) for k, l in enumerate(pl)):
         out.append("a list in the prose: paragraphs")
     words = len(prose.split())
-    if words > LIMIT:
-        out.append(f"{words} words of prose, over the limit of {LIMIT}: cut "
-                   "the numbers that are not argument and what is told twice")
-    elif words > LONG:
-        out.append(f"{words} words of prose: a difficult case has up to "
-                   f"{LONG}; see that every paragraph carries a decision")
-    paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", prose) if p.strip()]
     from . import casefacts
     hd = casefacts.header(text)
+    two = ";" in hd.get("samples", hd.get("sample", "")) or "alternative" in hd
+    top = LIMIT if two else LONG
+    if words > top:
+        out.append(f"{words} words of prose: a difficult case has up to {LONG}"
+                   + (f", and up to {LIMIT} with two samples or two final "
+                      "representations, as this one" if two else
+                      f" ({LIMIT} only with two samples or two final "
+                      "representations)")
+                   + "; cut the numbers that are not argument")
+    paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", prose) if p.strip()]
     annual = hd.get("frequency", "").lower().startswith("annual")
     for p in paras:
-        if _FACT.search(p) and not re.search(r"\[source:[^\]]+\]", p) \
+        if _FACT.search(p) and not re.search(r"\[source[^\]:]*:[^\]]+\]", p) \
                 and not _MISSING.search(p):
             out.append("an external fact with neither [source: ...] nor "
                        f"[MISSING: source]: \"{p[:70]}\"")
@@ -681,9 +687,28 @@ def check(text: str, sheets_folder: str = "", case_path: str = "") -> list[str]:
         if w:
             out.append(f"a word of the workshop (\"{w.group(0)}\"): say what was "
                        "estimated and tested")
-    if re.search(r"^##\s*Forecasting", text, re.M | re.I) and \
-            not re.search(r"\bwhat to watch\b|\bto watch\b", text, re.I):
+    purpose = hd.get("purpose", "").lower()
+    fc = re.search(r"^##\s*Forecasting", text, re.M | re.I)
+    ho = re.search(r"^##\s*Handover to the system", text, re.M | re.I)
+    if fc and not re.search(r"\bwhat to watch\b|\bto watch\b", text, re.I):
         out.append("the section on forecasting does not say what to watch")
+    if "forecast" in purpose and not fc:
+        out.append("the purpose is forecasting and there is no section "
+                   "\"Forecasting\"")
+    if "system" in purpose and not ho:
+        out.append("the purpose is a system and there is no section "
+                   "\"Handover to the system\"")
+    if (ho or (purpose and purpose != "x" and "forecast" not in purpose)) and \
+            not re.search(r"\breopens?\b", text, re.I):
+        out.append("the case does not say what reopens it")
+    for m in re.finditer(r"\bQ\(\d+\)", prose):
+        out.append(f"{m.group(0)}: Q is written with its lag and its degrees of "
+                   "freedom (\"Q at lag 39, 33 d.f., is 37.5\")")
+        break
+    pv = hd.get("protocol", "")
+    if pv and pv.split()[0] != VERSION:
+        out.append(f"the header says protocol {pv.split()[0]}; the protocol "
+                   f"installed is version {VERSION}")
     blocks = _blocks(text)
     head = next((c for k, c in blocks if k == "pre"), "")
     have = {a.lower() for a, _ in _head(head)}
@@ -694,6 +719,9 @@ def check(text: str, sheets_folder: str = "", case_path: str = "") -> list[str]:
     said = [w.strip() for w in hd.get("difficulties", "").split(",") if w.strip()]
     odd = [w for w in said if closed and w not in closed
            and not w.startswith("proposed:") and w.lower() != "none"]
+    if len(said) > 3:
+        out.append(f"{len(said)} difficulties in the header: at most three, "
+                   "those that organise the case")
     if odd:
         out.append("difficulties that are not in the closed list of the "
                    "protocol (write \"proposed: name\"): " + ", ".join(odd))
