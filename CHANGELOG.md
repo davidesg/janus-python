@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### The sheets can be drawn without the program fue
+
+`model_sheets(..., engine="python")` (and `case.sheet`, `$JANUS_SHEETS`)
+draws the sheet with fue-python and pyfug, the ports of fue C's equation
+and page: the same page, with no binary, and the coefficients of the sheet
+left as data next to it (NAME.json). The program fue stays the engine by
+default; the ports are used on request, or when there is no program. Their
+estimation is another run: same estimates and likelihood, and standard
+errors that in models with weakly determined parameters are not those of
+fue C. The difference with the record is in the line of each sheet.
+
 **Fixed: two series of one name, and a model file that is not there.**
 - A registry with two series of the same name (a shadow model whose file
   kept the name of the series of the service) made the cycle die with the

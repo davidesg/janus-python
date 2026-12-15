@@ -70,35 +70,35 @@ def test_the_dossier_of_a_guion(tmp_path):
 def test_the_sheet_of_a_model_is_the_page_fue_draws(tmp_path):
     for f in ("D.pre", "D.out"):
         shutil.copy(os.path.join(D, f), tmp_path / f)
-    s = case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+    s = case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"), engine="c")
     assert os.path.basename(s.page) == "DX3.pdf" and os.path.getsize(s.page) > 1000
     assert s.record is not None and s.logelf == pytest.approx(s.record, abs=1e-4)
-    out = M.model_sheets({"DX.3": str(tmp_path / "D.pre")}, str(tmp_path / "sheets"))
+    out = M.model_sheets({"DX.3": str(tmp_path / "D.pre")}, str(tmp_path / "sheets"), engine="c")
     assert out.startswith("DX.3: ") and "as on record" in out
     # there is no .inp next to it: run from the optimum, and it says so
     assert s.from_optimum and "FROM THE OPTIMUM (.pre)" in out
     assert s.gap < 1e-4 and 0 <= s.se_gap < 0.02
     # with the .inp, that is the one estimated again: as the first time
     shutil.copy(os.path.join(D, "D.inp"), tmp_path / "D.inp")
-    s = case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+    s = case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"), engine="c")
     assert s.source == str(tmp_path / "D.inp") and not s.from_optimum
     assert (s.gap, s.se_gap) == (0.0, 0.0)          # the record, to the last digit
-    out = M.model_sheets({"DX.3": str(tmp_path / "D.inp")}, str(tmp_path / "sheets"))
+    out = M.model_sheets({"DX.3": str(tmp_path / "D.inp")}, str(tmp_path / "sheets"), engine="c")
     assert "standard errors within 0% of the record" in out and "OPTIMUM" not in out
     os.remove(tmp_path / "D.inp")
     # a .pre that is not the optimum on record gives no sheet
     rec = (tmp_path / "D.out").read_text()
     (tmp_path / "D.out").write_text(rec.replace("logelf:   8.69", "logelf:   9.69"))
     with pytest.raises(ValueError, match="not the optimum on record"):
-        case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+        case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"), engine="c")
     assert "NO SHEET" in M.model_sheets({"DX.3": str(tmp_path / "D.pre")},
-                                        str(tmp_path / "sheets"))
+                                        str(tmp_path / "sheets"), engine="c")
     # with no record next to it, it says so
     os.remove(tmp_path / "D.out")
     assert "NOT CHECKED" in M.model_sheets({"DX.3": str(tmp_path / "D.pre")},
-                                           str(tmp_path / "sheets"))
+                                           str(tmp_path / "sheets"), engine="c")
     with pytest.raises(ValueError, match="MNEMONIC.NUMBER"):
-        case.sheet("model3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"))
+        case.sheet("model3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"), engine="c")
 
 
 HEAD = "".join(f"    {h:<14}x\n" for h in case.HEADER) + "\n"
@@ -221,3 +221,43 @@ def test_the_page_of_a_case_and_its_place_in_a_service(tmp_path):
     reg.write_text(reg.read_text().replace("case/D.md", "case/no.md"))
     with pytest.raises(ValueError, match="does not exist"):
         read_service(str(reg))
+
+
+def _python_sheets():
+    try:
+        return case.page_engine("python") == "python"
+    except ValueError:
+        return False
+
+
+@pytest.mark.skipif(not _python_sheets(), reason="needs fue.page and pyfug's eqpage")
+def test_the_sheet_drawn_in_python_is_the_same_estimation(tmp_path):
+    """fue-python and pyfug draw the page: no program, the same likelihood
+    as the record, and the coefficients of the sheet as data."""
+    for f in ("D.inp", "D.pre", "D.out"):
+        shutil.copy(os.path.join(D, f), tmp_path / f)
+    s = case.sheet("DX.3", str(tmp_path / "D.pre"), str(tmp_path / "sheets"),
+                   engine="python")
+    assert s.engine == "python" and s.source == str(tmp_path / "D.inp")
+    assert os.path.getsize(s.page) > 1000 and os.path.getsize(s.image) > 1000
+    assert s.logelf == pytest.approx(s.record, abs=1e-4)
+    assert s.gap < 1e-3 and s.se_gap < 0.02
+    d = json.loads(open(s.data).read())
+    assert d["residuals"] == "ADX3" and "parts" in d
+    left = sorted(os.listdir(tmp_path / "sheets"))
+    assert left == ["DX3.json", "DX3.out", "DX3.pdf", "DX3.png"]
+    out = M.model_sheets({"DX.3": str(tmp_path / "D.inp")}, str(tmp_path / "sheets"),
+                         engine="python")
+    assert "as on record" in out and "DX3.json" in out
+
+
+def test_the_engine_of_the_sheets(monkeypatch):
+    monkeypatch.delenv("JANUS_SHEETS", raising=False)
+    assert case.page_engine("c") == "c"
+    if FUE:                                         # the program, when there is one
+        assert case.page_engine() == "c"
+    assert case.page_engine("", fue="/some/fue") == "c"    # a program was given
+    monkeypatch.setenv("JANUS_SHEETS", "c")
+    assert case.page_engine() == "c"
+    with pytest.raises(ValueError, match="python or c"):
+        case.page_engine("latex")

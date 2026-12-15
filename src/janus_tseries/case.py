@@ -25,6 +25,17 @@ record next to it: the likelihood must be the same, or the sheet is
 refused, and the largest difference in the estimates and in their standard
 errors is reported. Only when there is no `.inp` is the `.pre` used, and
 the sheet says so.
+
+The page is the one of fue C, and two programs draw it: the program fue
+itself, and fue-python with pyfug (their ports of the equation and of the
+page: the same page to the hundredth of a point). The program fue is the
+one used. The ports are used when asked (`engine="python"`, $JANUS_SHEETS)
+or when there is no program: they need no binary and leave the coefficients
+of the sheet as data (NAME.json) next to it, but THEIR ESTIMATION IS
+ANOTHER RUN: fue-python reaches the same estimates and likelihood and, in
+models with weakly determined parameters, standard errors that are not
+those of fue C (up to 40 % apart in one of the service). The difference
+with the record is reported with each sheet.
 """
 from __future__ import annotations
 
@@ -229,6 +240,44 @@ def find_fue(fue: str = "") -> str:
     return found
 
 
+def page_engine(engine: str = "", fue: str = "") -> str:
+    """Who draws the sheets: "c" (the program fue) or "python" (fue-python
+    and pyfug). engine: the one asked for; $JANUS_SHEETS when empty; with
+    neither, the program fue, and python only when there is no program and
+    the ports are installed."""
+    want = engine or os.environ.get("JANUS_SHEETS", "")
+    if want not in ("", "python", "c"):
+        raise ValueError(f"{want!r}: the engine of the sheets is python or c")
+    if want == "c" or (not want and fue):
+        return "c"
+    if not want and shutil.which(os.environ.get("JANUS_FUE", "") or "fue"):
+        return "c"
+    try:
+        import fue.page             # noqa: F401
+        import pyfug.graphics.eqpage    # noqa: F401
+    except ImportError as e:
+        if want == "python":
+            raise ValueError(f"the sheets in Python need fue 0.1.23 and pyfug "
+                             f"2.2, or later ({e})") from e
+        return "c"
+    return "python"
+
+
+def _python_page(folder: str, stem: str) -> None:
+    """Estimate folder/stem.inp with fue-python and write its .out, its page
+    (PDF and PNG) and the coefficients of the page (JSON)."""
+    import warnings
+    import fue as _fue
+    from fue import page as _page
+    base = os.path.join(folder, stem)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = _fue.load(base + ".inp")[1]
+        model.fit()
+        model.write_out(base + ".out", inp_name=stem + ".inp")
+        _page.write_page(model, base, formats=("pdf", "png"), dpi=170)
+
+
 def _logelf(out: str) -> float:
     with open(out, encoding="utf-8", errors="replace") as fh:
         m = re.findall(r"^logelf:\s*(\S+)", fh.read(), re.M)
@@ -253,6 +302,8 @@ class Sheet:
     logelf: float = 0.0
     record: float | None = None     # the likelihood on record; None: no .out
     source: str = ""            # the file fue ran: the .inp, or the .pre
+    engine: str = "c"           # who drew it: "python" or "c"
+    data: str = ""              # the coefficients of the page (JSON): python
     gap: float | None = None    # largest difference of an estimate with the
     se_gap: float | None = None     # record, and of a standard error (relative)
 
@@ -261,7 +312,8 @@ class Sheet:
         return self.source.endswith(".pre")
 
 
-def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
+def sheet(name: str, pre: str, folder: str, fue: str = "",
+          engine: str = "") -> Sheet:
     """The sheet of one named model, drawn by fue from its `.inp`.
 
     pre: the `.inp` of the model, or its `.pre`: the `.inp` of the same name
@@ -278,32 +330,44 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
     The likelihood of the run is set against that of the `.out` next to it
     (same name): if it has moved, the run is not the estimation on record
     and no sheet is given.
+
+    engine: who draws it, "c" or "python" (see `page_engine` and the
+    module: in Python the estimation is another run). In Python the
+    coefficients of the page are left next to it as data (EAH11.json).
     """
     if not _NAME.match(name):
         raise ValueError(f"{name!r}: the name of a model is MNEMONIC.NUMBER (EAH.3)")
     if not os.path.isfile(pre):
         raise ValueError(f"{pre}: no such file")
-    exe = find_fue(fue)
+    engine = page_engine(engine, fue)
+    exe = find_fue(fue) if engine == "c" else ""
     stem = name.replace(".", "")
     os.makedirs(folder, exist_ok=True)
-    for ext in (".inp", ".out", ".pre", ".pdf", ".png", ".tex", ".log"):
+    for ext in (".inp", ".out", ".pre", ".pdf", ".png", ".tex", ".log", ".json"):
         old = os.path.join(folder, stem + ext)
         if os.path.exists(old):
             os.remove(old)
     base = os.path.splitext(pre)[0]
     source = base + ".inp" if os.path.isfile(base + ".inp") else pre
     shutil.copyfile(source, os.path.join(folder, stem + ".inp"))
-    r = subprocess.run([exe, stem], cwd=folder, capture_output=True, text=True,
-                       errors="replace")
-    with open(os.path.join(folder, stem + ".log"), "w", encoding="utf-8") as fh:
-        fh.write(r.stdout + r.stderr)
     out, page = (os.path.join(folder, stem + x) for x in (".out", ".pdf"))
-    if r.returncode != 0 or not os.path.exists(out):
-        last = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
-        raise ValueError(f"{name}: fue ended with {r.returncode} ({last[0].strip()})")
-    if not os.path.exists(page):
-        raise ValueError(f"{name}: {exe} drew no page (fue 1.14 or later does)")
-    s = Sheet(name, pre, page, logelf=_logelf(out), source=source)
+    if engine == "python":
+        try:
+            _python_page(folder, stem)
+        except Exception as e:              # of the estimation or the drawing
+            raise ValueError(f"{name}: fue (Python) gave no sheet "
+                             f"({type(e).__name__}: {e})") from e
+    else:
+        r = subprocess.run([exe, stem], cwd=folder, capture_output=True, text=True,
+                           errors="replace")
+        with open(os.path.join(folder, stem + ".log"), "w", encoding="utf-8") as fh:
+            fh.write(r.stdout + r.stderr)
+        if r.returncode != 0 or not os.path.exists(out):
+            last = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
+            raise ValueError(f"{name}: fue ended with {r.returncode} ({last[0].strip()})")
+        if not os.path.exists(page):
+            raise ValueError(f"{name}: {exe} drew no page (fue 1.14 or later does)")
+    s = Sheet(name, pre, page, logelf=_logelf(out), source=source, engine=engine)
     rec = base + ".out"
     if os.path.isfile(rec):
         s.record = _logelf(rec)
@@ -316,7 +380,9 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
             s.gap = max(abs(x[0] - y[0]) for x, y in zip(a, b))
             s.se_gap = max((abs(x[1] - y[1]) / x[1] for x, y in zip(a, b) if x[1] > 0),
                            default=0.0)
-    conv = shutil.which("pdftocairo")
+    if engine == "python":
+        s.image, s.data = (os.path.join(folder, stem + x) for x in (".png", ".json"))
+    conv = shutil.which("pdftocairo") if engine == "c" else None
     if conv:
         base = os.path.join(folder, stem)
         if subprocess.run([conv, "-png", "-r", "170", "-singlefile", page, base],
@@ -325,16 +391,17 @@ def sheet(name: str, pre: str, folder: str, fue: str = "") -> Sheet:
     for f in os.listdir(folder):                # the page, its image and the
         if (f.startswith(stem + ".") or f.startswith(stem + "_")    # .out stay
                 or f == "A" + stem + ".eps") and \
-                not f.endswith((".pdf", ".png", ".out")):
+                not f.endswith((".pdf", ".png", ".out", ".json")):
             os.remove(os.path.join(folder, f))
     return s
 
 
-def sheets(models: dict[str, str], folder: str, fue: str = "") -> list[Sheet]:
+def sheets(models: dict[str, str], folder: str, fue: str = "",
+           engine: str = "") -> list[Sheet]:
     """The sheet of every named model: {name: its .pre}."""
     if not models:
         raise ValueError("no model named: give {name: path of its .pre}")
-    return [sheet(n, p, folder, fue) for n, p in models.items()]
+    return [sheet(n, p, folder, fue, engine) for n, p in models.items()]
 
 
 # ----------------------------------------------------------------- the page
