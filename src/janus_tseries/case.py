@@ -249,9 +249,10 @@ def _test(r: dict) -> str:
     stat = (f"{r.get('nombre_estadistico') or 'statistic'} = "
             f"{_num(r['estadistico'])}" if r.get("estadistico") is not None
             else "no statistic")
+    # (the expression of an f-string takes no backslash before Python 3.12)
+    h0 = re.sub(r"^H[0₀]:\s*", "", str(r.get("hipotesis") or ""))
     return (str(r.get("contraste", "?")) + (f" ({where})" if where else "")
-            + (f"; H0: {re.sub(r'^H[0₀]:\s*', '', str(r['hipotesis']))}"
-               if r.get("hipotesis") else "")
+            + (f"; H0: {h0}" if h0 else "")
             + f"; {stat}"
             + (f", {_num(r['gl'])} d.f." if r.get("gl") is not None else "")
             + (f"; critical value (5%) {_num(r['critico'])}"
@@ -554,7 +555,8 @@ def html(md: str, sheets: str = "") -> str:
         B.append("<h2>Sheets</h2>")
         for n in names:
             ref = src(SHEETS + "/" + n + ".png")
-            B += ["<details>", f"<summary>{e(re.sub(r'(\d+)$', r'.\1', n))}</summary>",
+            dotted = re.sub(r"(\d+)$", r".\1", n)          # ESH8 -> ESH.8
+            B += ["<details>", f"<summary>{e(dotted)}</summary>",
                   f'<a href="{e(ref[:-4] + ".pdf", quote=True)}"><img src="'
                   f'{e(ref, quote=True)}" alt="Sheet of {e(n)}"></a>', "</details>"]
     doc = _page._doc(title, B)

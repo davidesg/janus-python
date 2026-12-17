@@ -1,0 +1,14 @@
+# What ships in the sdist: the code, its tests with their data, and the
+# documents for the analyst and the developer. The working log (TODO.md) and
+# the bug register (bugs/) stay in the repository.
+include README.md
+include CHANGELOG.md
+include COPYING
+include docs/TOOLS.md
+include docs/PUBLISHING.md
+recursive-include tests *
+global-exclude __pycache__/* *.py[cod]
+exclude TODO.md
+prune bugs
+prune tools
+prune .github

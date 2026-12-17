@@ -81,8 +81,8 @@ def test_the_bulletin_as_a_page(tmp_path):
     assert 'class="fc"' in h and 'href="keys.html"' in h
     index, keys = s.write_html(str(tmp_path / "site"))
     assert os.path.basename(index) == "index.html"
-    assert open(index).read() == s.html(folder=str(tmp_path / "site"))
-    k = open(keys).read()
+    assert open(index, encoding="utf-8").read() == s.html(folder=str(tmp_path / "site"))
+    k = open(keys, encoding="utf-8").read()
     for word in ("ERR", "P+", "Shading", "Signal"):
         assert word in k
     assert "<a " not in k                   # one page of keys for every bulletin

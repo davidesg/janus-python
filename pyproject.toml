@@ -10,6 +10,18 @@ readme          = "README.md"
 license         = { text = "GPL-2.0-or-later" }
 requires-python = ">=3.10"
 authors         = [{ name = "David E. Guerrero" }]
+classifiers     = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
 keywords        = ["time series", "forecasting", "forecast evaluation", "Diebold-Mariano", "Box-Jenkins", "MCP"]
 dependencies    = ["tomli>=1.1; python_version < '3.11'"]
 
@@ -17,6 +29,15 @@ dependencies    = ["tomli>=1.1; python_version < '3.11'"]
 test = ["pytest"]
 # mcp<2: mcp 2.0.0 removed `mcp.server.fastmcp`.
 mcp  = ["mcp>=1.0,<2"]
+# The sheets of a case drawn in Python (model_sheets with no fue C at hand):
+# fue.page came with fue 0.1.23 and the page itself with pyfug 2.1.1.
+sheets = ["fue>=0.1.23", "pyfug>=2.1.1"]
+
+[project.urls]
+Homepage = "https://github.com/davidesg/janus-python"
+Repository = "https://github.com/davidesg/janus-python"
+Issues = "https://github.com/davidesg/janus-python/issues"
+Changelog = "https://github.com/davidesg/janus-python/blob/main/CHANGELOG.md"
 
 [project.scripts]
 janus = "janus_tseries.mcp_server:main"

@@ -12,11 +12,14 @@ reports.
 ## Install
 
 ```
-pip install .            # from a checkout: the library
-pip install ".[mcp]"     # and the MCP server, `janus`
+pip install janus-tseries            # the library
+pip install "janus-tseries[mcp]"     # and the MCP server, `janus`
+pip install "janus-tseries[sheets]"  # and the sheets of a case, drawn in Python
 ```
 
-(Not on PyPI yet; the name there will be `janus-tseries`.)
+It is part of the ATSW suite: `pip install atsw` brings it with the engines
+and the other assistants (art, mtram, sima). From a checkout, `pip install
+".[mcp]"`.
 
 Python 3.10 or later; no dependency but the standard library (`tomli` on
 3.10). The MCP server is registered like any other (`claude mcp add janus
