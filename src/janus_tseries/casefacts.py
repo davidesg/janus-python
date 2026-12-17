@@ -167,19 +167,29 @@ def against_sheets(prose: str, head: dict[str, str],
                         + (" residuals beyond three standard deviations in "
                            + ", ".join(big) if big else "")
                         + f", not named: \"{short}\"")
+            # a figure is of SOME model named in the paragraph: "It" may be
+            # another one than the last named, so all of them are tried
             for m in list(_QPAR.finditer(s)) + list(_QLAG.finditer(s)):
                 k, v = int(m.group(1)), m.groups()[-1]
-                if f.q and not any((k in (lag, df)) and _same(v, q) for lag, q, df in f.q):
+                if f.q and not any((k in (lag, df)) and _same(v, q)
+                                   for g in [f] + here for lag, q, df in g.q):
                     out.append(f"{m.group(0)} of {cur}: its sheet has Q "
                                + "; ".join(f"{q:.2f} at lag {lag}, {df} d.f."
-                                           for lag, q, df in f.q))
+                                           for lag, q, df in f.q)
+                               + ("; nor is it of another model named in the "
+                                  "paragraph" if len(here) > 1 else ""))
             for m in (_RESID.finditer(s) if re.search(r"\bresiduals?\b", s) else ()):
-                z = {d: v for _, d, v in f.standardized()}.get(m.group(1))
+                zs = [{d: v for _, d, v in g.standardized()}.get(m.group(1))
+                      for g in [f] + here]
+                z = zs[0]
+                if any(x is not None and _same(m.group(2), x)
+                       and (x < 0) == (m.group(2)[0] in "-−") for x in zs):
+                    continue
                 if z is None:
                     if f.residuals:
                         out.append(f"{m.group(0)} of {cur}: {m.group(1)} is not "
                                    "among the residuals of its sheet")
-                elif not _same(m.group(2), z) or (z < 0) != (m.group(2)[0] in "-−"):
+                else:
                     out.append(f"{m.group(0)} of {cur}: its sheet has {z:+.2f} "
                                f"in {m.group(1)}")
             for m in _PAIR.finditer(s):
@@ -272,8 +282,14 @@ def against_record(text: str, prose: str, head: dict[str, str],
             except ValueError:
                 last = None
             if last and last > written:
-                out.append(f"the guion {label or ''} has an entry of {stamps[-1]}, "
-                           "later than the case: ask for the dossier again".replace("  ", " "))
+                late = [e for e in es if str(e.get("timestamp") or "") > written.isoformat()]
+                out.append((f"the guion {label or ''} has {len(late)} "
+                            + ("entry" if len(late) == 1 else "entries")
+                            + " later than the case ("
+                            + ", ".join(f"{e.get('version')} {e.get('name')}" for e in late[:6])
+                            + ("..." if len(late) > 6 else "")
+                            + "): ask for the dossier again and see that the case "
+                            "says what they say").replace("  ", " "))
 
     # every likelihood ratio is a test on record, or twice the difference of
     # the likelihoods of two models of the record on the same residuals

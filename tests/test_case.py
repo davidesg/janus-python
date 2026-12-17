@@ -339,6 +339,12 @@ def test_sentences_the_sheet_contradicts(tmp_path):
     assert any(x.startswith("Q(36) = 51.2 of DX.1: its sheet has Q 23.31") for x in f)
     assert any("4/2019 (+3.80) of DX.1: its sheet has +3.30" in x for x in f)
     assert any(x.startswith("0.30 (0.07): no coefficient") for x in f)
+    # a figure of another model named in the same paragraph is not an error
+    c3, s3 = _case(tmp_path / "c", FULL + " DX.2 differs. It has Q(36) = 44.80, and "
+                   "its residual of 4/2019 (+3.30) stays.")
+    shutil.copy(os.path.join(D, "D.out"), os.path.join(s3, "DX2.out"))
+    shutil.copy(os.path.join(D, "D.out"), os.path.join(s3, "DX2.pdf"))
+    assert not any("its sheet has" in x for x in case.check(open(c3).read(), s3, c3))
     # what the sheet has is not found: per cent or not, with its sign or not
     c2, s2 = _case(tmp_path / "b", FULL + " The AR terms of DX.1 are 0.087 (0.067) "
                    "and 7.7 (6.8), neither significant.")
@@ -355,7 +361,8 @@ def test_the_record_of_a_case(tmp_path):
     g = json.load(open(tmp_path / "guion.json"))
     g["entries"][1].update(status="adopted", timestamp="2999-01-01T00:00:00")
     (tmp_path / "guion.json").write_text(json.dumps(g))
-    assert any("later than the case" in x for x in case.check(open(c).read(), s, c))
+    assert any("has 1 entry later than the case (2 m01)" in x
+               for x in case.check(open(c).read(), s, c))
     t = open(c).read().replace("Record        guion.json", "Record        nowhere.json")
     assert any("is not found: nowhere.json" in x for x in case.check(t, s, c))
 
