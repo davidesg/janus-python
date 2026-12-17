@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name            = "janus-tseries"
-version         = "0.1.0"
+version         = "0.2.0"
 description     = "janus — forecasting and tracking across the ATSW suite: models judged by their out-of-sample forecasts, and the SPS report"
 readme          = "README.md"
 license         = { text = "GPL-2.0-or-later" }

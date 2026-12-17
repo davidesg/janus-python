@@ -18,7 +18,7 @@ from .tracking import Datum, Track, Tracking, track, track_history, tracking
 from .service import Archived, Chapter, Entry, Service, read_service
 from .summary import Summary, SummaryRow, YearEnd, p_plus, summary, summary_row
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["Archive", "HorizonRecord", "Outcome", "Pooled", "Record", "archive_reports",
            "keep_bulletin", "read_archive",
            "MATERIAL", "Comparison", "Horizon", "NotComparable", "compare",
