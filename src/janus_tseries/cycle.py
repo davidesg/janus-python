@@ -311,9 +311,11 @@ def evaluate(model: str, data: str, out: str, fuf: str = "",
     """
     import tempfile
     from .report import read_reports
-    exe = find_fuf(fuf)
     with tempfile.TemporaryDirectory() as tmp:
+        # the files first: what is wrong with them is said even where fuf
+        # is not installed
         p = plan(model, data, tmp, provisional)
+        exe = find_fuf(fuf)
         m, values, E = p.model, p.values, len(p.model.values)
         if len(values) <= E:
             raise ValueError(f"{data}: no datum after the {E} of the estimation "

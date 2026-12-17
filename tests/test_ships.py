@@ -60,5 +60,9 @@ def test_tools_md_is_the_docstrings():
     spec.loader.exec_module(mod)
     want = mod.render("janus_tseries.mcp_server", "janus")
     have = open(page, encoding="utf-8").read()
-    assert have.strip() == want.strip(), \
+    # the indentation of a description depends on the version of `mcp`
+    # (some dedent the docstring, some do not): the text is what counts
+    def text(t):
+        return [l.strip() for l in t.strip().splitlines()]
+    assert text(have) == text(want), \
         "run: python3 tools/gen_tools_md.py janus_tseries.mcp_server janus docs/TOOLS.md"

@@ -50,6 +50,7 @@ jobs:
           python-version: "3.12"
       - name: fue, pyfug and janus
         run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libgsl-dev poppler-utils
           python -m pip install --upgrade pip
           python -m pip install "fue @ git+https://github.com/davidesg/fue-python@master"
           python -m pip install "pyfug @ git+https://github.com/davidesg/pyfug@master" cffi
