@@ -66,3 +66,20 @@ def test_tools_md_is_the_docstrings():
         return [l.strip() for l in t.strip().splitlines()]
     assert text(have) == text(want), \
         "run: python3 tools/gen_tools_md.py janus_tseries.mcp_server janus docs/TOOLS.md"
+
+
+def test_the_command_says_its_version(capsys, monkeypatch):
+    import janus_tseries
+    from janus_tseries import mcp_server
+    monkeypatch.setattr("sys.argv", ["janus", "--version"])
+    mcp_server.main()
+    assert capsys.readouterr().out.strip() == "janus-tseries " + janus_tseries.__version__
+
+
+def test_one_version_in_the_package_and_in_its_metadata():
+    import janus_tseries
+    toml = os.path.join(ROOT, "pyproject.toml")
+    if not os.path.isfile(toml):
+        pytest.skip("not a source tree")
+    line = next(l for l in open(toml, encoding="utf-8") if l.startswith("version"))
+    assert line.split('"')[1] == janus_tseries.__version__

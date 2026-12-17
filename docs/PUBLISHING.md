@@ -14,6 +14,9 @@ engines write. It is published after sima-tseries and before the meta-package:
 janus-tseries → atsw`. The extra `sheets` asks for fue and pyfug, and the
 smoke test does not install it.
 
+**The first release is 0.2.0.** 0.1.0 (30 Nov 2026) was never published: it
+was the version run in before the repository was opened.
+
 **Validate without publishing.** `gh workflow run publish.yml --ref <branch>`
 builds the sdist and the wheel, checks what the sdist carries (no `bugs/`, no
 `TODO.md`, no personal path), installs the wheel with `[mcp]` in a clean

@@ -1,6 +1,9 @@
 # Changelog — janus
 
-## Unreleased
+## 0.2.0 — unreleased
+
+The first version on PyPI (`janus-tseries`), and in the ATSW suite (`atsw`
+2.2.0).
 
 ### On a par with the rest of the suite
 

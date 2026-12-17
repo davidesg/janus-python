@@ -695,6 +695,17 @@ def __getattr__(name: str):
 
 
 def main() -> None:
+    import sys
+    if sys.argv[1:2] in (["--version"], ["-V"]):
+        from . import __version__
+        print("janus-tseries", __version__)
+        return
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        print("janus: the MCP server of forecasting and tracking of the ATSW "
+              "suite (stdio).\n  janus            run the server\n"
+              "  janus --version  the version of janus-tseries\n"
+              "Register it with a client: claude mcp add janus janus")
+        return
     build_server().run()
 
 
