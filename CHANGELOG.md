@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### On a par with the rest of the suite
+
+The repository is on GitHub (`davidesg/janus-python`) with what the other
+packages of the suite have: the battery on Linux, macOS and Windows
+(`tests.yml`), publication by tag with a smoke test of the wheel in a clean
+environment (`publish.yml`, `docs/PUBLISHING.md`), the tool reference
+generated from the docstrings (`docs/TOOLS.md`, with a test that fails when
+it is not them), a bug register (`bugs/`) and a test that nothing that ships
+names a personal folder. The server is `janus_tseries.mcp_server.mcp`, as
+art, mtram and sima name theirs, built when asked for: the library still
+imports without the `mcp` package. New extra `sheets` (fue and pyfug, for
+the sheets of a case drawn in Python).
+
 ### Version 2 of the protocol of the case
 
 `case_protocol` gives version 2, the text David approved on 14 Dec 2026 after

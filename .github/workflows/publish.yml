@@ -1,0 +1,72 @@
+name: Publish janus-tseries
+
+# Trusted publishing (OIDC) on a `v*` tag. Launched by hand
+# (workflow_dispatch) it builds and validates without publishing.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist + wheel
+        run: |
+          pip install build twine
+          python -m build
+          twine check dist/*
+      # What must not travel: bugs/ (the register stays in the repository),
+      # TODO.md (a working log) and any personal path.
+      - name: The sdist carries what it should
+        run: |
+          mkdir /tmp/sdist && tar xzf dist/janus_tseries-*.tar.gz -C /tmp/sdist
+          cd /tmp/sdist/janus_tseries-*
+          test -f src/janus_tseries/case_protocol.md
+          test ! -e bugs && test ! -e TODO.md
+          ! grep -rIl -e "/home/" -e "/Users/" . || { echo "personal paths in the sdist"; exit 1; }
+      # INSTALL AND IMPORT WHAT IS ABOUT TO BE PUBLISHED, in a clean
+      # environment, from PyPI's dependencies: a blocked release is better
+      # than a published package nobody can install (art-tseries 0.1.3).
+      - name: Smoke-test the built wheel
+        run: |
+          python -m venv /tmp/clean
+          W=$(ls dist/janus_tseries-*-py3-none-any.whl)
+          /tmp/clean/bin/pip install "$W[mcp]"
+          cd /tmp
+          /tmp/clean/bin/python -c "import janus_tseries as j; print('janus-tseries', j.__version__, j.__file__); assert 'clean' in j.__file__"
+          /tmp/clean/bin/python -c "import asyncio; from janus_tseries.mcp_server import mcp; \
+                     n=len(asyncio.run(mcp.list_tools())); print('janus tools:', n); \
+                     assert n >= 17, n"
+          /tmp/clean/bin/python -c "from janus_tseries import case; t = case.protocol(); assert 'version 2' in t, t[:200]"
+          /tmp/clean/bin/janus-cycle --help > /dev/null
+      # The battery against the INSTALLED package, not the source tree.
+      - name: Tests against the wheel
+        run: |
+          /tmp/clean/bin/pip install pytest
+          cp -r tests /tmp/t && cd /tmp
+          /tmp/clean/bin/python -m pytest -q -o pythonpath= t
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -662,7 +662,16 @@ def tracking_history(evaluation: str, out: str, series: str, start_year: int,
         return f"NOT READ: {e}"
 
 
-def main() -> None:
+#: The tools the server registers, in the order it lists them.
+TOOLS = (compare_forecasts, compare_models, forecast_report, summary_table,
+         tracking_table, tracking_history, service_bulletin, bulletin_page,
+         evaluate_univariate, run_cycle, archive_service, service_record,
+         case_protocol, case_dossier, model_sheets, case_check, case_page)
+
+
+def build_server():
+    """The MCP server with its tools registered. The rest of the module does
+    not need the `mcp` package: only this does."""
     try:
         from mcp.server.fastmcp import FastMCP
     except ImportError:
@@ -670,24 +679,23 @@ def main() -> None:
                          "pip install 'janus-tseries[mcp]'") from None
     server = FastMCP("janus — forecasting and tracking across the ATSW suite",
                      instructions=_INSTRUCTIONS)
-    server.tool()(compare_forecasts)
-    server.tool()(compare_models)
-    server.tool()(forecast_report)
-    server.tool()(summary_table)
-    server.tool()(tracking_table)
-    server.tool()(tracking_history)
-    server.tool()(service_bulletin)
-    server.tool()(bulletin_page)
-    server.tool()(evaluate_univariate)
-    server.tool()(run_cycle)
-    server.tool()(archive_service)
-    server.tool()(service_record)
-    server.tool()(case_protocol)
-    server.tool()(case_dossier)
-    server.tool()(model_sheets)
-    server.tool()(case_check)
-    server.tool()(case_page)
-    server.run()
+    for tool in TOOLS:
+        server.tool()(tool)
+    return server
+
+
+def __getattr__(name: str):
+    # `janus_tseries.mcp_server.mcp`, as art, mtram and sima name theirs: built
+    # when asked for, so that importing the tools does not ask for `mcp`.
+    if name == "mcp":
+        server = build_server()
+        globals()["mcp"] = server
+        return server
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def main() -> None:
+    build_server().run()
 
 
 if __name__ == "__main__":
