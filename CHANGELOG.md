@@ -1,6 +1,15 @@
 # Changelog — janus
 
-## 0.2.0 — unreleased
+## 0.2.0 — 2026-12-18
+
+**The references of the C, with the engines of the release** (PUBLISHING.md,
+step 4). The runs of `tests/data/ports` repeated with fue 0.1.23, drvarma
+0.4.0, drtran 0.2.8 and drvec 0.1.3 from PyPI: the FORECAST REPORT is the same
+in all four (drvarma and drtran move only the last figure of some standard
+errors in their parameter tables, which janus does not read). `lib/fcomp` of
+atsw-gui main, linked again: `fcomp/fcomp_full_precision.txt` byte for byte
+(every horizon there has n/h >= 5). The battery against those releases and
+fue C 1.14: 115 passed.
 
 The first version on PyPI (`janus-tseries`), and in the ATSW suite (`atsw`
 2.2.0).
