@@ -252,7 +252,7 @@ def fuf_version(fuf: str) -> tuple[int, int]:
     """(1, 10) from the banner "FUF 1.10: ..." of the program."""
     try:
         r = subprocess.run([fuf], capture_output=True, text=True, errors="replace",
-                           timeout=30)
+                           timeout=30, stdin=subprocess.DEVNULL)
         m = re.search(r"FUF (\d+)\.(\d+)", r.stdout + r.stderr)
     except (OSError, subprocess.TimeoutExpired):
         m = None
@@ -283,7 +283,7 @@ def _fuf(p: Plan, values: list[float], folder: str, fuf: str) -> None:
         if os.path.exists(old):
             os.remove(old)
     r = subprocess.run([fuf, p.stem], cwd=folder, capture_output=True, text=True,
-                       errors="replace")
+                       errors="replace", stdin=subprocess.DEVNULL)
     with open(os.path.join(folder, p.stem + ".log"), "w", encoding="utf-8") as fh:
         fh.write(r.stdout + r.stderr)
     if r.returncode != 0 or not os.path.exists(out):

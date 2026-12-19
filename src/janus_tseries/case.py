@@ -391,7 +391,7 @@ def sheet(name: str, pre: str, folder: str, fue: str = "",
                              f"({type(e).__name__}: {e})") from e
     else:
         r = subprocess.run([exe, stem], cwd=folder, capture_output=True, text=True,
-                           errors="replace")
+                           errors="replace", stdin=subprocess.DEVNULL)
         with open(os.path.join(folder, stem + ".log"), "w", encoding="utf-8") as fh:
             fh.write(r.stdout + r.stderr)
         if r.returncode != 0 or not os.path.exists(out):
@@ -418,7 +418,7 @@ def sheet(name: str, pre: str, folder: str, fue: str = "",
     if conv:
         base = os.path.join(folder, stem)
         if subprocess.run([conv, "-png", "-r", "170", "-singlefile", page, base],
-                          capture_output=True).returncode == 0:
+                          capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
             s.image = base + ".png"
     for f in os.listdir(folder):                # the page, its image and the
         if (f.startswith(stem + ".") or f.startswith(stem + "_")    # .out stay

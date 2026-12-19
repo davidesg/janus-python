@@ -1,5 +1,13 @@
 # Changelog — janus
 
+## Unreleased
+
+**janus works on Windows (BUG-0001).** The children it starts (fuf, fue,
+pdftocairo) inherited the server's stdin, the client's pipe, and on Windows
+they waited on it: `evaluate_univariate` and `run_cycle` answered "not the
+program fuf". They now get no stdin, and what the sheets import (fue, pyfug,
+matplotlib) is loaded when the server starts.
+
 ## 0.2.0 — 2026-12-18
 
 **The references of the C, with the engines of the release** (PUBLISHING.md,

@@ -694,6 +694,33 @@ def __getattr__(name: str):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+# What the tools import when they are called and that loads a DLL: fue (its
+# engine and scipy) and pyfug with matplotlib, for the sheets of a case.
+PRELOAD = ("fue", "fue.page", "pyfug.graphics.eqpage", "matplotlib.pyplot")
+
+
+def _preload() -> None:
+    """Load BEFORE reading stdin what the tools load when they are called
+    (BUG-0001). On Windows a DLL loaded while the server reads stdin from the
+    client's pipe waits forever. All of it is optional (janus-tseries[sheets])."""
+    import importlib
+    import sys
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+    except ImportError:
+        pass
+    for m in PRELOAD:
+        try:
+            importlib.import_module(m)
+        except ImportError:
+            pass
+    try:
+        sys.modules["fue"].engine_backend()      # the C engine loads when first used
+    except Exception:                            # noqa: BLE001
+        pass
+
+
 def main() -> None:
     import sys
     if sys.argv[1:2] in (["--version"], ["-V"]):
@@ -706,6 +733,7 @@ def main() -> None:
               "  janus --version  the version of janus-tseries\n"
               "Register it with a client: claude mcp add janus janus")
         return
+    _preload()
     build_server().run()
 
 
