@@ -1,6 +1,6 @@
 # Changelog — janus
 
-## Unreleased
+## 0.2.1 — 2026-12-19
 
 **janus works on Windows (BUG-0001).** The children it starts (fuf, fue,
 pdftocairo) inherited the server's stdin, the client's pipe, and on Windows
