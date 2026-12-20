@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**drtran's evaluation has fuf's sign.** drtran (C and port) now writes the
+`error` of its CSV as observed minus forecast, like drvarma, drvec and fuf.
+janus never read that column (it recomputes the error), so no number changes;
+the note in `evaluation.py` no longer says drtran writes it the other way.
+
 **janus finds fuf-py (BUG-0003).** With no `fuf` given and no `$JANUS_FUF`,
 `evaluate_univariate`, `run_cycle` and `janus-cycle` take the first of `fuf`
 (the C) and `fuf-py` (the port pip installs with fue) that is fuf 1.10 or
