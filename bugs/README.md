@@ -4,9 +4,11 @@ In-repo bug tracker for **janus (janus-tseries)**.  One Markdown file per bug (`
 
 New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  A fix commit references the id, e.g. `fix(pipeline): BUG-0001 …`.
 
-**1 report(s), 0 open.**
+**3 report(s), 0 open.**
 
 | id | status | sev | component | title | fixed in |
 |----|--------|-----|-----------|-------|----------|
 | [BUG-0001](BUG-0001-hangs-on-windows-children-and-dlls-on-the-servers-stdin.md) | fixed | high | server | On Windows the tools that run fuf say "not the program fuf", and the sheets of a case can hang, because children and DLLs wait on the server's stdin | unreleased (after 0.2.0) |
+| [BUG-0002](BUG-0002-the-server-announces-the-version-of-the-mcp-library.md) | fixed | low | server | janus's MCP server announces the version of the mcp library, not its own | unreleased (after 0.2.1) |
+| [BUG-0003](BUG-0003-without-janus-fuf-a-pip-installation-finds-no-fuf.md) | fixed | medium | cycle | Without $JANUS_FUF, janus finds no fuf in a pip installation, which has fuf-py | unreleased (after 0.2.1) |
 

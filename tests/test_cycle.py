@@ -18,6 +18,20 @@ except ValueError:
 needs_fuf = pytest.mark.skipif(not FUF, reason="fuf not found (set JANUS_FUF)")
 
 
+def _draws_the_page(fuf):
+    """fuf C draws the SPS page (NAME.pdf); the port, fuf-py, writes the .out
+    and no page. Since BUG-0003 the tests may run with either."""
+    import subprocess
+    if not fuf:
+        return False
+    r = subprocess.run([fuf], capture_output=True, text=True, errors="replace",
+                       timeout=30, stdin=subprocess.DEVNULL)
+    return "Python port" not in r.stdout + r.stderr
+
+
+DRAWS_PAGE = _draws_the_page(FUF)
+
+
 def _service(tmp_path, n, extra="", csv=True):
     """A service of one series: the model cut to E data, and n data to date."""
     whole = cycle.read_model(MODEL)
@@ -119,11 +133,13 @@ def test_month_after_month(tmp_path):
     assert sorted(os.listdir(tmp_path / "kept" / "IPC_ES")) == ["2023-09.out",
                                                                "2023-10.out"]
     assert sorted(os.listdir(tmp_path / "work")) == ["2023-09", "2023-10"]
-    # each bulletin links to the page fuf drew from ITS origin
-    for name, folder in (("index.html", "2023-10"), ("2023-09.html", "2023-09")):
-        h = (tmp_path / "site" / name).read_text()
-        assert f'href="../work/{folder}/forecast_IPC_ES.pdf"' in h
-    assert (tmp_path / "work" / "2023-10" / "forecast_IPC_ES.pdf").exists()
+    # each bulletin links to the page fuf drew from ITS origin (fuf C draws
+    # it; fuf-py does not)
+    if DRAWS_PAGE:
+        for name, folder in (("index.html", "2023-10"), ("2023-09.html", "2023-09")):
+            h = (tmp_path / "site" / name).read_text()
+            assert f'href="../work/{folder}/forecast_IPC_ES.pdf"' in h
+        assert (tmp_path / "work" / "2023-10" / "forecast_IPC_ES.pdf").exists()
     # a datum revised with no new one: the forecast of that origin is on record
     v = (tmp_path / "ipc.csv").read_text().splitlines()
     v[-1] = v[-1].split(",")[0] + "," + repr(float(v[-1].split(",")[1]) + 1.0)
@@ -249,7 +265,8 @@ def test_an_advance_figure_gives_a_provisional_edition_next_to_the_definitive(tm
                                                                ["11/2023"])
     q, = prov.chapters[0].entries
     assert q.report is e.advance_report and q.flag == "e" and not q.advance
-    assert q.page.endswith(os.path.join("2023-10", "advance", "forecast_IPC_ES.pdf"))
+    if DRAWS_PAGE:                          # fuf C draws it; fuf-py does not
+        assert q.page.endswith(os.path.join("2023-10", "advance", "forecast_IPC_ES.pdf"))
     ptext = prov.bulletin()
     assert "PROVISIONAL EDITION: the last figure of 1 series is not final" in ptext
     assert "11/2023e" in ptext and "ADVANCE FIGURES" not in ptext

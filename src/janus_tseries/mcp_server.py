@@ -404,7 +404,8 @@ def run_cycle(registry: str, fuf: str = "", band: float = BAND) -> str:
     variance and the data of that window) and `data` (the series to date: a
     column of numbers, or a CSV with `date` and `value`). At the top of the
     registry, optionally, `archive`, `work` and `site` (folders).
-    fuf: the program; $JANUS_FUF or the one in the PATH when empty.
+    fuf: the program; when empty, $JANUS_FUF, or else fuf or fuf-py (the
+    port pip installs with fue), in the PATH or beside this Python.
 
     For each series: fuf forecasts from the last datum with the parameters of
     the model file, in WORK/YYYY-PP/ (its input, its .out, its page in PDF).
@@ -679,6 +680,10 @@ def build_server():
                          "pip install 'janus-tseries[mcp]'") from None
     server = FastMCP("janus — forecasting and tracking across the ATSW suite",
                      instructions=_INSTRUCTIONS)
+    # BUG-0002: FastMCP takes no server version, and without one the
+    # `initialize` announces the mcp library's ("janus 1.30.0").
+    from . import __version__
+    server._mcp_server.version = __version__
     for tool in TOOLS:
         server.tool()(tool)
     return server
