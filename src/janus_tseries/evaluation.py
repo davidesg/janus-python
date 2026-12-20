@@ -17,9 +17,10 @@ drvec write it so. drvarma writes a date, and its header says where the first
 one falls (`estwin=E`: the first origin is observation E, and they advance one
 period at a time); the date is kept as the row's label.
 
-janus does NOT read the engines' error column. drtran writes forecast minus
-actual and the other two actual minus forecast; janus recomputes it, always
-as OBSERVED minus FORECAST, which is fuf's convention.
+janus does NOT read the engines' error column: it recomputes it, always as
+OBSERVED minus FORECAST, which is fuf's convention. The three engines now write
+it so too; drtran wrote forecast minus actual until its CSV took fuf's sign
+(2026-12-20), and recomputing keeps its older files right.
 """
 from __future__ import annotations
 
