@@ -36,6 +36,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 
 from .archive import _stem
@@ -231,17 +232,61 @@ def plan(model: str, data: str, work: str, provisional: str = "skip") -> Plan:
 
 
 def find_fuf(fuf: str = "") -> str:
-    """The program fuf: the one given, $JANUS_FUF, or the one in the PATH."""
-    cand = fuf or os.environ.get("JANUS_FUF", "") or "fuf"
-    found = shutil.which(cand)
-    if not found:
-        raise ValueError(f"fuf not found ({cand}): give its path, or set JANUS_FUF")
+    """The program fuf: the one given, $JANUS_FUF, or else the first of `fuf`
+    (the C) and `fuf-py` (the port, which pip installs with fue) that is
+    recent enough, in the PATH or beside this Python's own scripts.
+
+    BUG-0003: only `fuf` was looked for, and a pip installation has `fuf-py`:
+    without $JANUS_FUF the cycle and the evaluation answered "fuf not found".
+    The folder of the scripts counts because an MCP client may start the
+    server by its full path, without the environment's folder in the PATH.
+    """
+    given = fuf or os.environ.get("JANUS_FUF", "")
+    if given:
+        found = shutil.which(given)
+        if not found:
+            raise ValueError(f"fuf not found ({given}): give its path, or set JANUS_FUF")
+        _check_fuf(found)
+        return found
+    seen = []
+    for name in ("fuf", "fuf-py"):
+        found = _which(name)
+        if not found:
+            continue
+        try:
+            _check_fuf(found)
+            return found
+        except ValueError as e:
+            seen.append(str(e))
+    raise ValueError("fuf not found (neither fuf nor fuf-py"
+                     + (": " + "; ".join(seen) if seen else "")
+                     + "): give its path, or set JANUS_FUF")
+
+
+def _which(name: str) -> str | None:
+    """`name` in the PATH, or else beside this Python's scripts."""
+    found = shutil.which(name)
+    if found:
+        return found
+    import sysconfig
+    dirs = [sysconfig.get_path("scripts"), os.path.dirname(sys.executable)]
+    try:                                    # pip install --user
+        dirs.append(sysconfig.get_path("scripts", f"{os.name}_user"))
+    except KeyError:
+        pass
+    for d in dirs:
+        found = shutil.which(name, path=d) if d else None
+        if found:
+            return found
+    return None
+
+
+def _check_fuf(found: str) -> None:
     v = fuf_version(found)
     if v < FUF_MIN:
         raise ValueError(f"{found} is fuf {v[0]}.{v[1]:02d}: the cycle needs "
                          f"{FUF_MIN[0]}.{FUF_MIN[1]:02d} or later (give its path, "
                          "or set JANUS_FUF)")
-    return found
 
 
 #: the first fuf that writes the table janus reads
@@ -445,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
         "archive, and write the bulletin.")
     ap.add_argument("registry", help="the TOML file of the service")
     ap.add_argument("--fuf", default="", help="the program fuf (default: "
-                    "$JANUS_FUF, or the one in the PATH)")
+                    "$JANUS_FUF, or else fuf or fuf-py in the PATH)")
     ap.add_argument("--band", type=float, default=BAND)
     a = ap.parse_args(argv)
     try:

@@ -337,7 +337,8 @@ One run of the cycle of a service: call it whenever a figure arrives.
     variance and the data of that window) and `data` (the series to date: a
     column of numbers, or a CSV with `date` and `value`). At the top of the
     registry, optionally, `archive`, `work` and `site` (folders).
-    fuf: the program; $JANUS_FUF or the one in the PATH when empty.
+    fuf: the program; when empty, $JANUS_FUF, or else fuf or fuf-py (the
+    port pip installs with fue), in the PATH or beside this Python.
 
     For each series: fuf forecasts from the last datum with the parameters of
     the model file, in WORK/YYYY-PP/ (its input, its .out, its page in PDF).

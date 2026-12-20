@@ -1,5 +1,19 @@
 # Changelog — janus
 
+## Unreleased
+
+**janus finds fuf-py (BUG-0003).** With no `fuf` given and no `$JANUS_FUF`,
+`evaluate_univariate`, `run_cycle` and `janus-cycle` take the first of `fuf`
+(the C) and `fuf-py` (the port pip installs with fue) that is fuf 1.10 or
+later, in the PATH or beside this Python's scripts. In a plain `pip install
+atsw` they answered "fuf not found".
+
+**The server announces janus's version (BUG-0002).** `serverInfo.version` in
+the `initialize` was the version of the `mcp` library (1.30.0).
+
+Both found by the use test of atsw (art-python
+docs/ESTUDIO-prueba-de-uso.md, findings 1 and 5).
+
 ## 0.2.1 — 2026-12-19
 
 **janus works on Windows (BUG-0001).** The children it starts (fuf, fue,
